@@ -7,11 +7,11 @@ A video editor for Android built with Kotlin, Jetpack Compose and Media3.
 ## Roadmap (v1)
 
 - [x] 1. Pick videos from the gallery
-- [ ] 2. Timeline with trim and split
-- [ ] 3. Merge multiple clips
-- [ ] 4. Text overlay and background music
-- [ ] 5. Speed control (0.5x to 2x)
-- [ ] 6. Export to MP4 with progress (720p / 1080p)
+- [x] 2. Timeline with trim and split
+- [x] 3. Merge multiple clips
+- [x] 4. Text overlay and background music
+- [x] 5. Speed control (0.5x to 2x)
+- [x] 6. Export to MP4 with progress (720p / 1080p)
 
 ## Project structure
 
@@ -20,11 +20,28 @@ app/src/main/java/com/example/videoeditor/
 ├── ui/        Compose screens, ViewModels, theme, permission helpers
 ├── domain/    Pure Kotlin: models, repository interfaces, use cases
 ├── data/      MediaStore access and repository implementations
-├── editor/    Media3 editing engine (timeline, Transformer export); starts in feature 2
+├── editor/    Media3: preview player, composition builder, Transformer export
 └── di/        Hand-written dependency container
 ```
 
-Dependencies point inward: `ui -> domain <- data`. `editor` will be used by `ui` through domain interfaces.
+Dependencies point inward: `ui -> domain <- data`. `domain/editing/TimelineOps` holds all
+trim/split/merge/speed logic as pure functions (unit tested). `editor/` is the only place that
+touches Media3 Transformer.
+
+## How editing maps to Media3
+
+| Feature | Implementation |
+|---|---|
+| Trim | `MediaItem.ClippingConfiguration` (preview and export) |
+| Split | Two clips that share a source and have adjacent trim ranges |
+| Merge | One `EditedMediaItemSequence` containing all clips in order |
+| Speed 0.5x-2x | `SpeedChangeEffect` (video) + `SonicAudioProcessor` (audio) per clip |
+| Text | Timed `TextOverlay` effects on the whole composition |
+| Music | Second, looping audio-only sequence mixed in by Transformer |
+| Export | `Transformer` to H.264/AAC MP4 at 720p or 1080p, then saved to Movies/VideoEditor |
+
+Export runs on Transformer's own threads; the main thread only starts it and polls progress.
+Gallery queries, metadata reads and the final file copy run on `Dispatchers.IO`.
 
 ## Permissions
 
@@ -51,11 +68,15 @@ gradle wrapper --gradle-version 8.9
 `.github/workflows/android.yml` builds a debug APK on every push and pull request.
 Download it from the run's **Artifacts** section on GitHub.
 
+## Known limitations (v1)
+
+- Exports must run with the app in the foreground (the screen is kept on). A foreground service would be the next step.
+- Music volume is not adjustable; you can mute the original audio instead.
+- Text size and position in the export are approximate; check a test export and tune `CompositionBuilder`.
+- Android 8-9 saves exports to the app's own Movies folder instead of the shared gallery.
+- Going back to the gallery and continuing again starts a new project.
+
 ## Before you publish
 
 - Rename the package `com.example.videoeditor` and `applicationId` in `app/build.gradle.kts`.
 - Add a launcher icon.
-# video-editor
-# video-editor
-# video-editor
-# video-editor

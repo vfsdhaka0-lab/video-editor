@@ -2,14 +2,29 @@ package com.example.videoeditor.di
 
 import android.content.Context
 import com.example.videoeditor.data.media.MediaStoreDataSource
+import com.example.videoeditor.data.media.MetadataReader
+import com.example.videoeditor.data.repository.ExportRepositoryImpl
 import com.example.videoeditor.data.repository.MediaRepositoryImpl
+import com.example.videoeditor.domain.repository.ExportRepository
 import com.example.videoeditor.domain.repository.MediaRepository
+import com.example.videoeditor.domain.session.SelectionHolder
 import com.example.videoeditor.domain.usecase.GetDeviceVideosUseCase
+import com.example.videoeditor.editor.ExportManager
+import com.example.videoeditor.editor.PreviewController
 
 /** Hand-written dependency container: one place that wires the layers together. */
 class AppContainer(context: Context) {
-    private val mediaDataSource = MediaStoreDataSource(context.contentResolver)
-    private val mediaRepository: MediaRepository = MediaRepositoryImpl(mediaDataSource)
+    private val appContext = context.applicationContext
+
+    val mediaRepository: MediaRepository = MediaRepositoryImpl(
+        MediaStoreDataSource(appContext.contentResolver),
+        MetadataReader(appContext),
+    )
+    val exportRepository: ExportRepository = ExportRepositoryImpl(appContext)
+    val selection = SelectionHolder()
+    val exportManager = ExportManager(appContext)
 
     val getDeviceVideos = GetDeviceVideosUseCase(mediaRepository)
+
+    fun createPreviewController() = PreviewController(appContext)
 }

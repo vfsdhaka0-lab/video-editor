@@ -11,3 +11,5 @@ fun formatDuration(ms: Long): String {
     return if (h > 0) String.format(Locale.ROOT, "%d:%02d:%02d", h, m, s)
     else String.format(Locale.ROOT, "%d:%02d", m, s)
 }
+
+fun formatSpeed(speed: Float): String = String.format(Locale.ROOT, "%.2fx", speed)

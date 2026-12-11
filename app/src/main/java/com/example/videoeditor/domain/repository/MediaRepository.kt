@@ -6,4 +6,10 @@ import com.example.videoeditor.domain.model.VideoItem
 interface MediaRepository {
     /** Videos visible to the app, newest first. Safe to call from any dispatcher. */
     suspend fun getVideos(): List<VideoItem>
+
+    /** Re-reads exact duration and rotation-corrected size for the given videos. */
+    suspend fun resolveMetadata(videos: List<VideoItem>): List<VideoItem>
+
+    /** Human-readable file name for a content URI (used for the music track). */
+    suspend fun displayName(uri: String): String
 }

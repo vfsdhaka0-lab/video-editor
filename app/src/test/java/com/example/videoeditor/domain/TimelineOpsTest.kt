@@ -1,0 +1,60 @@
+package com.example.videoeditor.domain
+
+import com.example.videoeditor.domain.editing.TimelineOps
+import com.example.videoeditor.domain.model.Clip
+import com.example.videoeditor.domain.model.EditProject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class TimelineOpsTest {
+
+    private fun clip(id: String, durationMs: Long = 10_000L, speed: Float = 1f) =
+        Clip(id, "content://$id", id, durationMs, 1920, 1080, 0L, durationMs, speed)
+
+    @Test
+    fun split_in_the_middle_makes_two_clips_with_same_total() {
+        val p = EditProject(clips = listOf(clip("a")))
+        val r = TimelineOps.splitAt(p, 4_000L) { "b" }!!
+        assertEquals(2, r.clips.size)
+        assertEquals(4_000L, r.clips[0].trimEndMs)
+        assertEquals(4_000L, r.clips[1].trimStartMs)
+        assertEquals(10_000L, r.totalDurationMs)
+    }
+
+    @Test
+    fun split_too_close_to_an_edge_is_rejected() {
+        val p = EditProject(clips = listOf(clip("a")))
+        assertNull(TimelineOps.splitAt(p, 100L))
+        assertNull(TimelineOps.splitAt(p, 9_900L))
+    }
+
+    @Test
+    fun split_accounts_for_speed() {
+        val p = EditProject(clips = listOf(clip("a", speed = 2f)))
+        assertEquals(5_000L, p.totalDurationMs)
+        val r = TimelineOps.splitAt(p, 1_000L) { "b" }!!
+        assertEquals(2_000L, r.clips[0].trimEndMs)
+    }
+
+    @Test
+    fun trim_keeps_minimum_length() {
+        val p = EditProject(clips = listOf(clip("a")))
+        val r = TimelineOps.setTrim(p, "a", 5_000L, 5_100L)
+        assertEquals(TimelineOps.MIN_CLIP_MS, r.clips[0].trimEndMs - r.clips[0].trimStartMs)
+    }
+
+    @Test
+    fun speed_is_clamped_to_supported_range() {
+        val p = EditProject(clips = listOf(clip("a")))
+        assertEquals(2f, TimelineOps.setSpeed(p, "a", 5f).clips[0].speed)
+        assertEquals(0.5f, TimelineOps.setSpeed(p, "a", 0.1f).clips[0].speed)
+    }
+
+    @Test
+    fun move_reorders_clips() {
+        val p = EditProject(clips = listOf(clip("a"), clip("b"), clip("c")))
+        assertEquals(listOf("b", "a", "c"), TimelineOps.move(p, "a", 1).clips.map { it.id })
+        assertEquals(listOf("a", "b", "c"), TimelineOps.move(p, "a", -1).clips.map { it.id })
+    }
+}

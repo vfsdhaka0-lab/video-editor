@@ -54,4 +54,9 @@ dependencies {
     implementation(libs.media3.ui)
     implementation(libs.media3.transformer)
     implementation(libs.media3.effect)
+
+    // Media3 effect APIs expose Guava types (ImmutableList)
+    implementation(libs.guava)
+
+    testImplementation(libs.junit)
 }
