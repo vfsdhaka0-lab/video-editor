@@ -1,0 +1,4 @@
+<resources>
+    <!-- Only the window theme; the real look is defined in Compose (ui/theme) -->
+    <style name="Theme.VideoEditor" parent="@android:style/Theme.Material.NoActionBar" />
+</resources>
