@@ -14,5 +14,7 @@ class MediaRepositoryImpl(
     override suspend fun resolveMetadata(videos: List<VideoItem>): List<VideoItem> =
         videos.map { metadataReader.resolve(it) }
 
+    override suspend fun isAvailable(uri: String): Boolean = metadataReader.isAvailable(uri)
+
     override suspend fun displayName(uri: String): String = metadataReader.displayName(uri)
 }

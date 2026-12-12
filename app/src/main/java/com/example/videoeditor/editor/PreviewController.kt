@@ -9,7 +9,6 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.SeekParameters
 import com.example.videoeditor.domain.model.Clip
-import com.example.videoeditor.domain.model.Look
 import com.example.videoeditor.domain.model.MusicTrack
 
 /**
@@ -79,19 +78,6 @@ class PreviewController(context: Context) {
     fun updateClips(newClips: List<Clip>) {
         clips = newClips
         applyClipProps()
-    }
-
-    private var effectsApplied = false
-
-    fun setLook(look: Look) {
-        val effects = LookEffects.build(look)
-        if (effects.isEmpty() && !effectsApplied) return
-        try {
-            player.setVideoEffects(effects)
-            effectsApplied = effects.isNotEmpty()
-        } catch (e: Exception) {
-            // The preview just shows the unfiltered video; the export still applies the look.
-        }
     }
 
     fun setMusic(music: MusicTrack?, volume: Float) {

@@ -15,10 +15,11 @@ import androidx.compose.runtime.remember
 import com.example.videoeditor.ui.CrashReportScreen
 import com.example.videoeditor.ui.editor.EditorScreen
 import com.example.videoeditor.ui.gallery.GalleryScreen
+import com.example.videoeditor.ui.home.HomeScreen
 import com.example.videoeditor.ui.theme.VideoEditorTheme
 import com.example.videoeditor.util.CrashLogger
 
-private enum class Screen { Gallery, Editor, AddMore }
+private enum class Screen { Home, Pick, Editor, AddMore }
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -32,7 +33,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             VideoEditorTheme {
                 var crash by remember { mutableStateOf(CrashLogger.read(this@MainActivity)) }
-                var screen by rememberSaveable { mutableStateOf(Screen.Gallery) }
+                var screen by rememberSaveable { mutableStateOf(Screen.Home) }
                 val report = crash
                 if (report != null) {
                     CrashReportScreen(report, onClose = {
@@ -42,20 +43,27 @@ class MainActivity : ComponentActivity() {
                     return@VideoEditorTheme
                 }
                 when (screen) {
-                    Screen.Gallery -> GalleryScreen(
-                        title = "Add videos",
-                        onContinue = { videos ->
-                            container.selection.set(videos)
+                    Screen.Home -> HomeScreen(
+                        onNewProject = { screen = Screen.Pick },
+                        onOpenProject = { id ->
+                            container.selection.openProject(id)
                             screen = Screen.Editor
                         },
                     )
-                    Screen.Editor -> {
-                        BackHandler { screen = Screen.Gallery }
-                        EditorScreen(
-                            onBack = { screen = Screen.Gallery },
-                            onAddClips = { screen = Screen.AddMore },
+                    Screen.Pick -> {
+                        BackHandler { screen = Screen.Home }
+                        GalleryScreen(
+                            title = "New project",
+                            onContinue = { videos ->
+                                container.selection.set(videos)
+                                screen = Screen.Editor
+                            },
                         )
                     }
+                    Screen.Editor -> EditorScreen(
+                        onBack = { screen = Screen.Home },
+                        onAddClips = { screen = Screen.AddMore },
+                    )
                     Screen.AddMore -> {
                         BackHandler { screen = Screen.Editor }
                         GalleryScreen(

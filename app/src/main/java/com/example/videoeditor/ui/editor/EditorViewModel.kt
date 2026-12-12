@@ -19,18 +19,23 @@ import com.example.videoeditor.domain.model.TextItem
 import com.example.videoeditor.domain.model.VideoItem
 import com.example.videoeditor.domain.repository.ExportRepository
 import com.example.videoeditor.domain.repository.MediaRepository
+import com.example.videoeditor.domain.repository.ProjectRepository
 import com.example.videoeditor.domain.session.SelectionHolder
 import com.example.videoeditor.editor.ExportEvent
 import com.example.videoeditor.editor.ExportManager
 import com.example.videoeditor.editor.PreviewController
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import java.util.UUID
 
 enum class EditorPanel { None, Speed, Volume, Audio, TextEdit, Filter, Adjust, Ratio }
@@ -53,6 +58,7 @@ data class EditorUiState(
 class EditorViewModel(
     private val mediaRepository: MediaRepository,
     private val exportRepository: ExportRepository,
+    private val projects: ProjectRepository,
     private val selection: SelectionHolder,
     private val preview: PreviewController,
     private val exporter: ExportManager,
@@ -75,6 +81,9 @@ class EditorViewModel(
     private var textEditDirty = false
     private var openedVersion = -1
     private var exportJob: Job? = null
+    private var saveJob: Job? = null
+    private var projectId: String = UUID.randomUUID().toString()
+    private var projectName: String = defaultName()
 
     init {
         preview.onPlayingChanged = { playing -> _state.update { it.copy(isPlaying = playing) } }
@@ -86,7 +95,8 @@ class EditorViewModel(
     fun open() {
         if (openedVersion != selection.version) {
             openedVersion = selection.version
-            startProject(selection.videos)
+            val savedId = selection.openProjectId
+            if (savedId != null) loadProject(savedId) else startProject(selection.videos)
         } else {
             val extra = selection.takeAppend()
             if (extra.isNotEmpty()) appendVideos(extra)
@@ -98,6 +108,8 @@ class EditorViewModel(
             undoStack.clear()
             redoStack.clear()
             textEditDirty = false
+            projectId = UUID.randomUUID().toString()
+            projectName = defaultName()
             _state.value = EditorUiState(isLoading = true)
             val clips = TimelineOps.clipsFrom(mediaRepository.resolveMetadata(videos)) // IO
             val project = EditProject(clips = clips)
@@ -105,8 +117,68 @@ class EditorViewModel(
             _position.value = 0L
             preview.setMusic(null, 1f)
             preview.setClips(clips, 0L)
+            saveNow()
         }
     }
+
+    private fun loadProject(id: String) {
+        viewModelScope.launch {
+            undoStack.clear()
+            redoStack.clear()
+            textEditDirty = false
+            _state.value = EditorUiState(isLoading = true)
+            val saved = projects.load(id)
+            if (saved == null) {
+                _state.value = EditorUiState(message = "Could not open this project")
+                return@launch
+            }
+            // Source videos may have been deleted since the project was saved.
+            val available = saved.project.clips.filter { mediaRepository.isAvailable(it.uri) }
+            val removed = saved.project.clips.size - available.size
+            if (available.isEmpty()) {
+                _state.value = EditorUiState(message = "The videos in this project are no longer on the device")
+                return@launch
+            }
+            val music = saved.project.music?.takeIf { mediaRepository.isAvailable(it.uri) }
+            val project = TimelineOps.normalize(saved.project.copy(clips = available, music = music))
+            projectId = saved.id
+            projectName = saved.name
+            _state.value = EditorUiState(
+                project = project,
+                selectedClipId = available.first().id,
+                message = if (removed > 0) "$removed clip(s) removed: the video file is missing" else null,
+            )
+            _position.value = 0L
+            preview.setMusic(project.music, project.musicVolume)
+            preview.setClips(project.clips, 0L)
+        }
+    }
+
+    // ---- saving -------------------------------------------------------------------------
+
+    /** Saves right away. Also called when leaving the editor or the app goes to the background. */
+    fun saveNow(manual: Boolean = false) {
+        val project = _state.value.project
+        if (project.clips.isEmpty()) return
+        saveJob?.cancel()
+        viewModelScope.launch {
+            projects.save(projectId, projectName, project) // IO
+            if (manual) post("Project saved")
+        }
+    }
+
+    /** Every change is saved about a second later, so work is never lost. */
+    private fun scheduleAutosave() {
+        saveJob?.cancel()
+        saveJob = viewModelScope.launch {
+            delay(1000)
+            val project = _state.value.project
+            if (project.clips.isNotEmpty()) projects.save(projectId, projectName, project)
+        }
+    }
+
+    private fun defaultName(): String =
+        "Project " + SimpleDateFormat("MMM d, HH:mm", Locale.getDefault()).format(Date())
 
     private fun appendVideos(videos: List<VideoItem>) {
         viewModelScope.launch {
@@ -230,11 +302,24 @@ class EditorViewModel(
 
     fun beginTextDrag(id: String) = selectText(id)
 
-    fun dragText(id: String, dxFraction: Float, dyFraction: Float) = editText(id) {
-        it.copy(
-            x = (it.x + dxFraction).coerceIn(0.05f, 0.95f),
-            y = (it.y + dyFraction).coerceIn(0.05f, 0.95f),
-        )
+    /** Pinch to resize, twist to rotate, drag to move (all from the preview). */
+    fun transformText(id: String, dxFraction: Float, dyFraction: Float, zoom: Float, rotationDeg: Float) =
+        editText(id) {
+            it.copy(
+                x = (it.x + dxFraction).coerceIn(0.05f, 0.95f),
+                y = (it.y + dyFraction).coerceIn(0.05f, 0.95f),
+                sizeScale = (it.sizeScale * zoom).coerceIn(0.3f, 4f),
+                rotation = (it.rotation + rotationDeg) % 360f,
+            )
+        }
+
+    fun duplicateText(id: String) {
+        val p = _state.value.project
+        val src = p.texts.firstOrNull { it.id == id } ?: return
+        val copy = src.copy(id = UUID.randomUUID().toString(), x = (src.x + 0.05f).coerceAtMost(0.95f), y = (src.y + 0.05f).coerceAtMost(0.95f))
+        commit(p.copy(texts = p.texts + copy))
+        textEditDirty = true
+        _state.update { it.copy(selectedTextId = copy.id, panel = EditorPanel.TextEdit) }
     }
 
     // ---- music --------------------------------------------------------------------------
@@ -318,8 +403,8 @@ class EditorViewModel(
             preview.updateClips(p.clips)
             _position.value = preview.currentOutputPositionMs().coerceIn(0L, p.totalDurationMs)
         }
-        if (old.look != p.look) preview.setLook(p.look)
         if (old.music != p.music || old.musicVolume != p.musicVolume) preview.setMusic(p.music, p.musicVolume)
+        scheduleAutosave()
     }
 
     private fun refreshHistoryFlags() =
@@ -398,6 +483,7 @@ class EditorViewModel(
                 EditorViewModel(
                     c.mediaRepository,
                     c.exportRepository,
+                    c.projectRepository,
                     c.selection,
                     c.createPreviewController(),
                     c.exportManager,

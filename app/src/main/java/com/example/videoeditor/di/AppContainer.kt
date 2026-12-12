@@ -5,8 +5,10 @@ import com.example.videoeditor.data.media.MediaStoreDataSource
 import com.example.videoeditor.data.media.MetadataReader
 import com.example.videoeditor.data.repository.ExportRepositoryImpl
 import com.example.videoeditor.data.repository.MediaRepositoryImpl
+import com.example.videoeditor.data.repository.ProjectRepositoryImpl
 import com.example.videoeditor.domain.repository.ExportRepository
 import com.example.videoeditor.domain.repository.MediaRepository
+import com.example.videoeditor.domain.repository.ProjectRepository
 import com.example.videoeditor.domain.session.SelectionHolder
 import com.example.videoeditor.domain.usecase.GetDeviceVideosUseCase
 import com.example.videoeditor.editor.ExportManager
@@ -21,6 +23,7 @@ class AppContainer(context: Context) {
         MetadataReader(appContext),
     )
     val exportRepository: ExportRepository = ExportRepositoryImpl(appContext)
+    val projectRepository: ProjectRepository = ProjectRepositoryImpl(appContext)
     val selection = SelectionHolder()
     val exportManager = ExportManager(appContext)
 

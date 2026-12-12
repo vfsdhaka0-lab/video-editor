@@ -10,6 +10,9 @@ interface MediaRepository {
     /** Re-reads exact duration and rotation-corrected size for the given videos. */
     suspend fun resolveMetadata(videos: List<VideoItem>): List<VideoItem>
 
+    /** True if the file behind [uri] can still be opened (it may have been deleted or moved). */
+    suspend fun isAvailable(uri: String): Boolean
+
     /** Human-readable file name for a content URI (used for the music track). */
     suspend fun displayName(uri: String): String
 }

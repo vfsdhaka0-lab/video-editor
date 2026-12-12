@@ -1,8 +1,11 @@
 package com.example.videoeditor.ui.theme
 
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 
 /** Always dark, like most video editors: the footage stays the brightest thing on screen. */
@@ -25,5 +28,13 @@ private val EditorColors = darkColorScheme(
 
 @Composable
 fun VideoEditorTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = EditorColors, content = content)
+    MaterialTheme(colorScheme = EditorColors) {
+        // Without a Surface, Text and Icon default to black. This sets the default content colour to white.
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.background,
+            contentColor = MaterialTheme.colorScheme.onBackground,
+            content = content,
+        )
+    }
 }

@@ -2,12 +2,14 @@
 
 package com.example.videoeditor.ui.editor
 
+import android.graphics.Typeface
+import android.view.LayoutInflater
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Redo
@@ -15,6 +17,7 @@ import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Save
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -22,11 +25,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -37,7 +44,12 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.PlayerView
+import com.example.videoeditor.R
+import com.example.videoeditor.domain.editing.TextAnimations
+import com.example.videoeditor.domain.model.ExportResolution
 import com.example.videoeditor.domain.model.ExportState
+import com.example.videoeditor.domain.model.Look
+import com.example.videoeditor.domain.model.TextAlignOption
 import com.example.videoeditor.domain.model.TextItem
 import com.example.videoeditor.ui.common.formatDuration
 
@@ -53,10 +65,18 @@ fun EditorScreen(
     val view = LocalView.current
     var dpPerSecond by rememberSaveable { mutableFloatStateOf(40f) }
 
+    val leave = {
+        viewModel.saveNow()
+        onBack()
+    }
+
     LaunchedEffect(Unit) { viewModel.open() }
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { viewModel.pause() }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        viewModel.pause()
+        viewModel.saveNow()
+    }
     DisposableEffect(Unit) { onDispose { viewModel.pause() } }
-    BackHandler(enabled = state.panel != EditorPanel.None) { viewModel.closePanel() }
+    BackHandler { if (state.panel != EditorPanel.None) viewModel.closePanel() else leave() }
 
     // One position update per display frame while playing keeps the playhead perfectly smooth.
     LaunchedEffect(state.isPlaying) {
@@ -89,6 +109,7 @@ fun EditorScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             .systemBarsPadding()
+            .imePadding()
     ) {
         if (state.isLoading) {
             CircularProgressIndicator(Modifier.align(Alignment.Center))
@@ -97,9 +118,10 @@ fun EditorScreen(
                 TopBar(
                     resolutionLabel = state.resolution.label,
                     canExport = state.project.clips.isNotEmpty(),
-                    onClose = onBack,
+                    onClose = leave,
+                    onSave = { viewModel.saveNow(manual = true) },
                     onToggleResolution = {
-                        val all = com.example.videoeditor.domain.model.ExportResolution.entries
+                        val all = ExportResolution.entries
                         viewModel.setResolution(all[(all.indexOf(state.resolution) + 1) % all.size])
                     },
                     onExport = viewModel::openExportDialog,
@@ -114,10 +136,12 @@ fun EditorScreen(
                 PreviewArea(
                     player = viewModel.player,
                     ratio = state.project.frameRatio(),
+                    look = state.project.look,
                     texts = visibleTexts,
                     selectedTextId = state.selectedTextId,
-                    onTextDragStart = viewModel::beginTextDrag,
-                    onTextDrag = viewModel::dragText,
+                    position = positionState,
+                    onTextPress = viewModel::beginTextDrag,
+                    onTextTransform = viewModel::transformText,
                     modifier = Modifier.weight(1f),
                 )
 
@@ -178,6 +202,7 @@ private fun TopBar(
     resolutionLabel: String,
     canExport: Boolean,
     onClose: () -> Unit,
+    onSave: () -> Unit,
     onToggleResolution: () -> Unit,
     onExport: () -> Unit,
 ) {
@@ -186,6 +211,7 @@ private fun TopBar(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconButton(onClick = onClose) { Icon(Icons.Filled.Close, contentDescription = "Close") }
+        IconButton(onClick = onSave, enabled = canExport) { Icon(Icons.Filled.Save, contentDescription = "Save project") }
         Spacer(Modifier.weight(1f))
         TextButton(onClick = onToggleResolution) { Text(resolutionLabel, color = Color(0xFFD0D0D5)) }
         Spacer(Modifier.width(4.dp))
@@ -202,10 +228,12 @@ private fun TopBar(
 private fun PreviewArea(
     player: Player,
     ratio: Float,
+    look: Look,
     texts: List<TextItem>,
     selectedTextId: String?,
-    onTextDragStart: (String) -> Unit,
-    onTextDrag: (String, Float, Float) -> Unit,
+    position: State<Long>,
+    onTextPress: (String) -> Unit,
+    onTextTransform: (String, Float, Float, Float, Float) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -220,44 +248,72 @@ private fun PreviewArea(
             val frameH = constraints.maxHeight.toFloat().coerceAtLeast(1f)
             AndroidView(
                 factory = { ctx ->
-                    PlayerView(ctx).apply {
-                        useController = false
+                    (LayoutInflater.from(ctx).inflate(R.layout.preview_player, null, false) as PlayerView).apply {
                         // No black flash when the playlist is rebuilt after an edit.
                         setKeepContentOnPlayerReset(true)
                         setShutterBackgroundColor(android.graphics.Color.TRANSPARENT)
                         this.player = player
                     }
                 },
+                update = { applyLook(it, look) },
                 modifier = Modifier.fillMaxSize(),
             )
             // Approximate text preview; the exported video renders the real overlay.
             texts.forEach { t ->
                 key(t.id) {
-                    val fontSize = with(LocalDensity.current) { (frameH * 0.06f * t.sizeScale).toSp() }
-                    Text(
-                        text = t.text,
-                        color = Color(t.colorArgb),
-                        fontSize = fontSize,
-                        fontWeight = if (t.bold) FontWeight.Bold else FontWeight.Normal,
-                        modifier = Modifier
-                            .align(BiasAlignment(t.x * 2f - 1f, t.y * 2f - 1f))
-                            .then(
-                                if (t.id == selectedTextId)
-                                    Modifier.border(1.dp, Color.White.copy(alpha = 0.8f))
-                                else Modifier
-                            )
-                            .pointerInput(t.id) {
-                                detectDragGestures(onDragStart = { onTextDragStart(t.id) }) { change, drag ->
-                                    change.consume()
-                                    onTextDrag(t.id, drag.x / frameW, drag.y / frameH)
-                                }
-                            }
-                            .padding(4.dp),
-                    )
+                    PreviewText(t, t.id == selectedTextId, frameW, frameH, position, onTextPress, onTextTransform)
                 }
             }
         }
     }
+}
+
+@Composable
+private fun BoxScope.PreviewText(
+    t: TextItem,
+    selected: Boolean,
+    frameW: Float,
+    frameH: Float,
+    position: State<Long>,
+    onPress: (String) -> Unit,
+    onTransform: (String, Float, Float, Float, Float) -> Unit,
+) {
+    val fontSize = with(LocalDensity.current) { (frameH * 0.06f * t.sizeScale).toSp() }
+    val family = remember(t.font) { FontFamily(Typeface.create(t.font.family, Typeface.NORMAL)) }
+    Text(
+        text = t.text,
+        color = Color(t.colorArgb),
+        fontSize = fontSize,
+        fontFamily = family,
+        fontWeight = if (t.bold) FontWeight.Bold else FontWeight.Normal,
+        fontStyle = if (t.italic) FontStyle.Italic else FontStyle.Normal,
+        textDecoration = if (t.underline) TextDecoration.Underline else null,
+        textAlign = when (t.align) {
+            TextAlignOption.Left -> TextAlign.Start
+            TextAlignOption.Center -> TextAlign.Center
+            TextAlignOption.Right -> TextAlign.End
+        },
+        modifier = Modifier
+            .align(BiasAlignment(t.x * 2f - 1f, t.y * 2f - 1f))
+            .graphicsLayer {
+                // Read in the draw phase: the animation follows the playhead without recomposing.
+                val a = TextAnimations.evaluate(t, position.value)
+                alpha = a.alpha
+                scaleX = a.scale
+                scaleY = a.scale
+                translationY = a.offsetY * frameH
+                rotationZ = t.rotation
+            }
+            .then(if (selected) Modifier.border(1.dp, Color.White.copy(alpha = 0.8f)) else Modifier)
+            .pointerInput(t.id) { detectTapGestures(onPress = { onPress(t.id) }) }
+            .pointerInput(t.id, frameW, frameH) {
+                detectTransformGestures { _, pan, zoom, rotation ->
+                    onTransform(t.id, pan.x / frameW, pan.y / frameH, zoom, rotation)
+                }
+            }
+            .then(if (t.backgroundArgb != 0) Modifier.background(Color(t.backgroundArgb)) else Modifier)
+            .padding(4.dp),
+    )
 }
 
 @Composable
@@ -283,8 +339,12 @@ private fun TransportRow(
             Icon(if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow, contentDescription = if (isPlaying) "Pause" else "Play")
         }
         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End) {
-            IconButton(onClick = onUndo, enabled = canUndo) { Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = "Undo") }
-            IconButton(onClick = onRedo, enabled = canRedo) { Icon(Icons.AutoMirrored.Filled.Redo, contentDescription = "Redo") }
+            IconButton(onClick = onUndo, enabled = canUndo) {
+                Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = "Undo", tint = if (canUndo) Color.White else Color(0xFF5A5A60))
+            }
+            IconButton(onClick = onRedo, enabled = canRedo) {
+                Icon(Icons.AutoMirrored.Filled.Redo, contentDescription = "Redo", tint = if (canRedo) Color.White else Color(0xFF5A5A60))
+            }
         }
     }
 }

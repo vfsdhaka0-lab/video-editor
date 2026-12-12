@@ -20,7 +20,24 @@ data class Clip(
     val outputDurationMs: Long get() = ((trimEndMs - trimStartMs) / speed).toLong()
 }
 
-/** Text shown from [startMs] to [endMs]. [x]/[y] are the text centre as a 0..1 fraction of the frame. */
+enum class TextFont(val label: String, val family: String) {
+    Sans("Sans", "sans-serif"),
+    Serif("Serif", "serif"),
+    Mono("Mono", "monospace"),
+    Cursive("Script", "cursive"),
+    Condensed("Narrow", "sans-serif-condensed"),
+    Casual("Casual", "casual"),
+    Light("Light", "sans-serif-light"),
+}
+
+enum class TextAlignOption { Left, Center, Right }
+
+enum class TextAnim(val label: String) { None("None"), Fade("Fade"), Pop("Pop"), Slide("Slide") }
+
+/**
+ * Text shown from [startMs] to [endMs]. [x]/[y] are the text centre as a 0..1 fraction of the frame.
+ * [backgroundArgb] of 0 means no background box.
+ */
 data class TextItem(
     val id: String,
     val text: String,
@@ -31,6 +48,15 @@ data class TextItem(
     val sizeScale: Float = 1f,
     val colorArgb: Int = 0xFFFFFFFF.toInt(),
     val bold: Boolean = true,
+    val italic: Boolean = false,
+    val underline: Boolean = false,
+    val font: TextFont = TextFont.Sans,
+    val align: TextAlignOption = TextAlignOption.Center,
+    val backgroundArgb: Int = 0,
+    val opacity: Float = 1f,
+    val rotation: Float = 0f,
+    val animIn: TextAnim = TextAnim.None,
+    val animOut: TextAnim = TextAnim.None,
 )
 
 data class MusicTrack(val uri: String, val name: String)

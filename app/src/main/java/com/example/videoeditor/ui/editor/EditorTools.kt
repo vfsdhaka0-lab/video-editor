@@ -39,10 +39,19 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import android.content.Intent
+import android.graphics.Typeface
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
+import com.example.videoeditor.domain.model.TextAlignOption
+import com.example.videoeditor.domain.model.TextAnim
+import com.example.videoeditor.domain.model.TextFont
 import com.example.videoeditor.domain.editing.TimelineOps
 import com.example.videoeditor.domain.model.AspectOption
 import com.example.videoeditor.domain.model.FilterPreset
 import com.example.videoeditor.domain.model.TextItem
+import com.example.videoeditor.ui.common.formatDuration
 import com.example.videoeditor.ui.common.formatSpeed
 import kotlin.math.roundToInt
 
@@ -161,8 +170,17 @@ private fun VolumePanel(clipId: String, current: Float, vm: EditorViewModel) {
 @Composable
 private fun AudioPanel(state: EditorUiState, vm: EditorViewModel) {
     // Storage Access Framework picker: no storage permission needed for audio files.
+    val context = LocalContext.current
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        uri?.let { vm.setMusic(it.toString()) }
+        uri?.let {
+            // Keep access after the app restarts so saved projects can still play the music.
+            try {
+                context.contentResolver.takePersistableUriPermission(it, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            } catch (e: Exception) {
+                // some providers do not offer persistable access; the music still works this session
+            }
+            vm.setMusic(it.toString())
+        }
     }
     val music = state.project.music
     if (music == null) {
@@ -182,77 +200,203 @@ private fun AudioPanel(state: EditorUiState, vm: EditorViewModel) {
 }
 
 private val TextPalette = listOf(
-    0xFFFFFFFF, 0xFF000000, 0xFFFFEB3B, 0xFFFF5252, 0xFF25F4EE, 0xFF69F0AE, 0xFFFF80AB, 0xFF82B1FF,
+    0xFFFFFFFFL, 0xFF000000L, 0xFFFFEB3BL, 0xFFFF5252L, 0xFF25F4EEL, 0xFF69F0AEL, 0xFFFF80ABL, 0xFF82B1FFL,
 ).map { it.toInt() }
 
-@Composable
-private fun TextEditPanel(item: TextItem, totalMs: Long, vm: EditorViewModel) {
-    val total = maxOf(totalMs, 1000L).toFloat()
-    // Typing edits a local copy first so the cursor never jumps; the project follows on every key.
-    var text by remember(item.id) { mutableStateOf(item.text) }
+/** 0 means "no background box". */
+private val BackgroundPalette = listOf(
+    0L, 0xCC000000L, 0xCCFFFFFFL, 0xCCFFEB3BL, 0xCCFF5252L, 0xCC25F4EEL,
+).map { it.toInt() }
 
-    Column(Modifier.verticalScrollIfNeeded(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        OutlinedTextField(
-            value = text,
-            onValueChange = { new ->
-                text = new
-                if (new.isNotEmpty()) vm.editText(item.id) { it.copy(text = new) }
-            },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextPalette.forEach { argb ->
-                Box(
-                    Modifier
-                        .size(28.dp)
-                        .clip(CircleShape)
-                        .background(Color(argb))
-                        .border(
-                            if (argb == item.colorArgb) 2.dp else 1.dp,
-                            if (argb == item.colorArgb) MaterialTheme.colorScheme.primary else Color(0xFF55555A),
-                            CircleShape,
-                        )
-                        .clickable { vm.editText(item.id) { it.copy(colorArgb = argb) } }
-                )
-            }
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            FilterChip(
-                selected = item.bold,
-                onClick = { vm.editText(item.id) { it.copy(bold = !it.bold) } },
-                label = { Text("Bold") },
+private data class TextPreset(
+    val name: String,
+    val color: Int,
+    val background: Int,
+    val bold: Boolean,
+    val italic: Boolean,
+    val font: TextFont,
+)
+
+private val TextPresets = listOf(
+    TextPreset("Classic", 0xFFFFFFFFL.toInt(), 0, true, false, TextFont.Sans),
+    TextPreset("Subtitle", 0xFFFFEB3BL.toInt(), 0xCC000000L.toInt(), true, false, TextFont.Sans),
+    TextPreset("Neon", 0xFF25F4EEL.toInt(), 0, true, false, TextFont.Condensed),
+    TextPreset("Boxed", 0xFFFFFFFFL.toInt(), 0xCCFF5252L.toInt(), true, false, TextFont.Sans),
+    TextPreset("Elegant", 0xFFFFFFFFL.toInt(), 0, false, true, TextFont.Serif),
+    TextPreset("Marker", 0xFF000000L.toInt(), 0xCCFFEB3BL.toInt(), true, false, TextFont.Casual),
+)
+
+@Composable
+private fun ChipRow(content: @Composable RowScope.() -> Unit) {
+    Row(
+        Modifier.horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        content = content,
+    )
+}
+
+@Composable
+private fun ColorDot(argb: Int, selected: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .size(30.dp)
+            .clip(CircleShape)
+            .background(if (argb == 0) Color(0xFF26262A) else Color(argb))
+            .border(
+                if (selected) 2.dp else 1.dp,
+                if (selected) MaterialTheme.colorScheme.primary else Color(0xFF55555A),
+                CircleShape,
             )
-            Spacer(Modifier.width(12.dp))
-            Text("Size", fontSize = 12.sp)
-            Slider(
-                value = item.sizeScale,
-                onValueChange = { v -> vm.editText(item.id) { it.copy(sizeScale = v) } },
-                valueRange = 0.5f..2.5f,
-                modifier = Modifier.weight(1f),
-            )
-        }
-        Text("Visible time", fontSize = 12.sp, color = Color(0xFFB5B5BC))
-        RangeSlider(
-            value = item.startMs.toFloat()..item.endMs.toFloat(),
-            onValueChange = { r ->
-                val start = r.start.coerceAtMost(total - 300f)
-                val end = maxOf(r.endInclusive, start + 300f)
-                vm.editText(item.id) { it.copy(startMs = start.toLong(), endMs = end.toLong()) }
-            },
-            valueRange = 0f..total,
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { vm.deleteText(item.id) }) { Text("Delete") }
-            Text("Drag the text on the preview to move it.", fontSize = 12.sp, color = Color(0xFFB5B5BC), modifier = Modifier.align(Alignment.CenterVertically))
-        }
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (argb == 0) Text("✕", fontSize = 12.sp, color = Color(0xFFB5B5BC))
     }
 }
 
-/** The text panel is tall; let it scroll on short screens. */
+/** CapCut-style text editor: Text, Font, Style, Animate and Time tabs. */
 @Composable
-private fun Modifier.verticalScrollIfNeeded(): Modifier =
-    this.heightIn(max = 300.dp).then(Modifier.verticalScroll(rememberScrollState()))
+private fun TextEditPanel(item: TextItem, totalMs: Long, vm: EditorViewModel) {
+    val total = maxOf(totalMs, 1000L).toFloat()
+    var tab by rememberSaveable { mutableIntStateOf(0) }
+    val tabs = listOf("Text", "Font", "Style", "Animate", "Time")
+
+    Row(Modifier.horizontalScroll(rememberScrollState())) {
+        tabs.forEachIndexed { i, label ->
+            Text(
+                label,
+                fontWeight = if (tab == i) FontWeight.SemiBold else FontWeight.Normal,
+                color = if (tab == i) MaterialTheme.colorScheme.primary else Color(0xFFB5B5BC),
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable { tab = i }
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+            )
+        }
+    }
+
+    Column(
+        Modifier.heightIn(max = 230.dp).verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        when (tab) {
+            0 -> {
+                // Typing edits a local copy first so the cursor never jumps; the project follows each key.
+                var text by remember(item.id) { mutableStateOf(item.text) }
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { new ->
+                        text = new
+                        vm.editText(item.id) { it.copy(text = new.ifEmpty { " " }) }
+                    },
+                    singleLine = false,
+                    minLines = 2,
+                    maxLines = 5,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Text("Use Enter for a new line.", fontSize = 12.sp, color = Color(0xFFB5B5BC))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { vm.duplicateText(item.id) }) { Text("Duplicate") }
+                    OutlinedButton(onClick = { vm.deleteText(item.id) }) { Text("Delete") }
+                }
+            }
+            1 -> ChipRow {
+                TextFont.entries.forEach { f ->
+                    val family = remember(f) { FontFamily(Typeface.create(f.family, Typeface.NORMAL)) }
+                    FilterChip(
+                        selected = item.font == f,
+                        onClick = { vm.editText(item.id) { it.copy(font = f) } },
+                        label = { Text(f.label, fontFamily = family, fontSize = 15.sp) },
+                    )
+                }
+            }
+            2 -> {
+                Text("Styles", fontSize = 12.sp, color = Color(0xFFB5B5BC))
+                ChipRow {
+                    TextPresets.forEach { pr ->
+                        FilterChip(
+                            selected = false,
+                            onClick = {
+                                vm.editText(item.id) {
+                                    it.copy(colorArgb = pr.color, backgroundArgb = pr.background, bold = pr.bold, italic = pr.italic, font = pr.font)
+                                }
+                            },
+                            label = { Text(pr.name) },
+                        )
+                    }
+                }
+                Text("Colour", fontSize = 12.sp, color = Color(0xFFB5B5BC))
+                ChipRow {
+                    TextPalette.forEach { argb ->
+                        ColorDot(argb, argb == item.colorArgb) { vm.editText(item.id) { it.copy(colorArgb = argb) } }
+                    }
+                }
+                Text("Background", fontSize = 12.sp, color = Color(0xFFB5B5BC))
+                ChipRow {
+                    BackgroundPalette.forEach { argb ->
+                        ColorDot(argb, argb == item.backgroundArgb) { vm.editText(item.id) { it.copy(backgroundArgb = argb) } }
+                    }
+                }
+                ChipRow {
+                    FilterChip(selected = item.bold, onClick = { vm.editText(item.id) { it.copy(bold = !it.bold) } }, label = { Text("Bold") })
+                    FilterChip(selected = item.italic, onClick = { vm.editText(item.id) { it.copy(italic = !it.italic) } }, label = { Text("Italic") })
+                    FilterChip(selected = item.underline, onClick = { vm.editText(item.id) { it.copy(underline = !it.underline) } }, label = { Text("Underline") })
+                }
+                ChipRow {
+                    TextAlignOption.entries.forEach { a ->
+                        FilterChip(selected = item.align == a, onClick = { vm.editText(item.id) { it.copy(align = a) } }, label = { Text(a.name) })
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Size", fontSize = 12.sp, modifier = Modifier.width(60.dp))
+                    Slider(
+                        value = item.sizeScale,
+                        onValueChange = { v -> vm.editText(item.id) { it.copy(sizeScale = v) } },
+                        valueRange = 0.3f..4f,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Opacity", fontSize = 12.sp, modifier = Modifier.width(60.dp))
+                    Slider(
+                        value = item.opacity,
+                        onValueChange = { v -> vm.editText(item.id) { it.copy(opacity = v) } },
+                        valueRange = 0.1f..1f,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                Text("Tip: pinch the text in the preview to resize it, twist to rotate, drag to move.", fontSize = 12.sp, color = Color(0xFFB5B5BC))
+            }
+            3 -> {
+                Text("In", fontSize = 12.sp, color = Color(0xFFB5B5BC))
+                ChipRow {
+                    TextAnim.entries.forEach { a ->
+                        FilterChip(selected = item.animIn == a, onClick = { vm.editText(item.id) { it.copy(animIn = a) } }, label = { Text(a.label) })
+                    }
+                }
+                Text("Out", fontSize = 12.sp, color = Color(0xFFB5B5BC))
+                ChipRow {
+                    TextAnim.entries.forEach { a ->
+                        FilterChip(selected = item.animOut == a, onClick = { vm.editText(item.id) { it.copy(animOut = a) } }, label = { Text(a.label) })
+                    }
+                }
+            }
+            else -> {
+                Text("Visible from ${formatDuration(item.startMs)} to ${formatDuration(item.endMs)}", fontSize = 12.sp, color = Color(0xFFB5B5BC))
+                RangeSlider(
+                    value = item.startMs.toFloat()..item.endMs.toFloat(),
+                    onValueChange = { r ->
+                        val start = r.start.coerceAtMost(total - 300f)
+                        val end = maxOf(r.endInclusive, start + 300f)
+                        vm.editText(item.id) { it.copy(startMs = start.toLong(), endMs = end.toLong()) }
+                    },
+                    valueRange = 0f..total,
+                )
+            }
+        }
+    }
+}
 
 private fun swatch(f: FilterPreset): List<Color> = when (f) {
     FilterPreset.None -> listOf(Color(0xFF444449), Color(0xFF6A6A70))

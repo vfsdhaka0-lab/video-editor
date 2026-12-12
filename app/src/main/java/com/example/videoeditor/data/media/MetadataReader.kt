@@ -36,6 +36,15 @@ class MetadataReader(
         }
     }
 
+    /** Cheap check that the file can still be opened. */
+    suspend fun isAvailable(uri: String): Boolean = withContext(dispatcher) {
+        try {
+            context.contentResolver.openFileDescriptor(Uri.parse(uri), "r")?.use { true } ?: false
+        } catch (e: Exception) {
+            false
+        }
+    }
+
     suspend fun displayName(uri: String): String = withContext(dispatcher) {
         try {
             context.contentResolver.query(

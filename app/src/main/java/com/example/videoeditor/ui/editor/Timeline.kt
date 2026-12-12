@@ -184,7 +184,7 @@ fun Timeline(
                                     .clickable { onSelectText(t.id) },
                                 contentAlignment = Alignment.CenterStart,
                             ) {
-                                Text(t.text, color = Color.White, fontSize = 10.sp, maxLines = 1, modifier = Modifier.padding(horizontal = 4.dp))
+                                Text(t.text.lineSequence().firstOrNull().orEmpty(), color = Color.White, fontSize = 10.sp, maxLines = 1, modifier = Modifier.padding(horizontal = 4.dp))
                             }
                         }
                     }

@@ -6,6 +6,10 @@ A video editor for Android built with Kotlin, Jetpack Compose and Media3.
 
 ## Highlights
 
+- Home screen with saved projects (auto-saved while you edit, rename and delete from the home screen)
+- CapCut-style text: multi-line, fonts, bold / italic / underline, colour, background box, alignment, opacity,
+  pinch / twist / drag on the preview, in and out animations (fade, pop, slide)
+
 - CapCut-style dark editor: fixed centre playhead, thumbnail timeline, pinch to zoom, drag trim handles
 - Undo / redo, split, duplicate, reorder, per-clip speed (0.5x-2x) and volume
 - Draggable text with colour, size, bold and a visible time range
@@ -85,7 +89,7 @@ Download it from the run's **Artifacts** section on GitHub.
 - No transitions between clips, keyframes, reverse or draft saving yet.
 - Text size and position in the export are approximate; check a test export and tune `CompositionBuilder`.
 - Android 8-9 saves exports to the app's own Movies folder instead of the shared gallery.
-- Going back to the gallery and continuing again starts a new project.
+- Projects reference your original video files; if a file is deleted, its clip is dropped when the project opens.
 
 ## Before you publish
 
