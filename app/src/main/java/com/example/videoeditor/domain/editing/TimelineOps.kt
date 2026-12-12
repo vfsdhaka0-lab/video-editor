@@ -55,6 +55,19 @@ object TimelineOps {
     fun setSpeed(p: EditProject, clipId: String, speed: Float): EditProject =
         p.mapClip(clipId) { it.copy(speed = speed.coerceIn(MIN_SPEED, MAX_SPEED)) }
 
+    fun setVolume(p: EditProject, clipId: String, volume: Float): EditProject =
+        p.mapClip(clipId) { it.copy(volume = volume.coerceIn(0f, 1f)) }
+
+    fun duplicate(
+        p: EditProject,
+        clipId: String,
+        newId: () -> String = { UUID.randomUUID().toString() },
+    ): EditProject {
+        val i = p.clips.indexOfFirst { it.id == clipId }
+        if (i < 0) return p
+        return p.copy(clips = p.clips.toMutableList().apply { add(i + 1, p.clips[i].copy(id = newId())) })
+    }
+
     fun delete(p: EditProject, clipId: String): EditProject =
         p.copy(clips = p.clips.filterNot { it.id == clipId })
 

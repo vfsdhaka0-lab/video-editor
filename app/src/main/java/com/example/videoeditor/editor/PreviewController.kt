@@ -1,18 +1,26 @@
+@file:OptIn(UnstableApi::class)
+
 package com.example.videoeditor.editor
 
 import android.content.Context
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.SeekParameters
 import com.example.videoeditor.domain.model.Clip
+import com.example.videoeditor.domain.model.Look
 import com.example.videoeditor.domain.model.MusicTrack
 
 /**
  * Live preview of the timeline with ExoPlayer.
  *
- * The clips are a playlist of trimmed MediaItems. ExoPlayer has one global speed, so the speed
- * is switched each time playback moves to another clip. A second player loops the background
- * music. All positions exposed here are "output time": the time on the final edited timeline.
+ * The clips are a playlist of trimmed MediaItems. ExoPlayer has one global speed and volume, so
+ * both are switched each time playback moves to another clip. A second player loops the music.
+ * Positions exposed here are "output time": the time on the final edited timeline.
+ *
+ * Smoothness: edits that do not change which part of which file plays (speed, volume) never
+ * rebuild the playlist; rebuilds start at the playhead in one call so there is no jump to 0.
  */
 class PreviewController(context: Context) {
     private val appContext = context.applicationContext
@@ -39,37 +47,60 @@ class PreviewController(context: Context) {
                 onPlayingChanged?.invoke(isPlaying)
             }
 
-            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) = applySpeed()
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) = applyClipProps()
         })
     }
 
+    /** Rebuilds the playlist (clips added, removed, reordered, trimmed or split). */
     fun setClips(newClips: List<Clip>, positionMs: Long) {
         clips = newClips
         if (newClips.isEmpty()) {
             player.clearMediaItems()
             return
         }
-        player.setMediaItems(newClips.map(::toMediaItem))
+        var remaining = positionMs.coerceAtLeast(0L)
+        var index = newClips.lastIndex
+        var sourcePos = newClips.last().trimEndMs - newClips.last().trimStartMs
+        for ((i, c) in newClips.withIndex()) {
+            val d = c.outputDurationMs
+            if (remaining < d) {
+                index = i
+                sourcePos = (remaining * c.speed).toLong()
+                break
+            }
+            remaining -= d
+        }
+        player.setMediaItems(newClips.map(::toMediaItem), index, sourcePos)
         player.prepare()
-        seekToOutput(positionMs)
-        applySpeed()
+        applyClipProps()
     }
 
-    fun setAudio(music: MusicTrack?, keepOriginal: Boolean) {
-        player.volume = if (keepOriginal) 1f else 0f
+    /** Speed or volume changed but the same media plays: no rebuild, no stutter. */
+    fun updateClips(newClips: List<Clip>) {
+        clips = newClips
+        applyClipProps()
+    }
+
+    fun setLook(look: Look) {
+        player.setVideoEffects(LookEffects.build(look))
+    }
+
+    fun setMusic(music: MusicTrack?, volume: Float) {
         val uri = music?.uri
-        if (uri == musicUri) return
-        musicUri = uri
-        musicPlayer?.release()
-        musicPlayer = null
-        if (uri != null) {
-            musicPlayer = ExoPlayer.Builder(appContext).build().apply {
-                repeatMode = Player.REPEAT_MODE_ALL
-                setMediaItem(MediaItem.fromUri(uri))
-                prepare()
-                playWhenReady = player.isPlaying
+        if (uri != musicUri) {
+            musicUri = uri
+            musicPlayer?.release()
+            musicPlayer = null
+            if (uri != null) {
+                musicPlayer = ExoPlayer.Builder(appContext).build().apply {
+                    repeatMode = Player.REPEAT_MODE_ALL
+                    setMediaItem(MediaItem.fromUri(uri))
+                    prepare()
+                    playWhenReady = player.isPlaying
+                }
             }
         }
+        musicPlayer?.volume = volume
     }
 
     fun togglePlay() {
@@ -82,6 +113,11 @@ class PreviewController(context: Context) {
     }
 
     fun pause() = player.pause()
+
+    /** Fast, keyframe-snapped seeks while the user drags; frame-accurate once they let go. */
+    fun setSeekExact(exact: Boolean) {
+        player.setSeekParameters(if (exact) SeekParameters.EXACT else SeekParameters.CLOSEST_SYNC)
+    }
 
     fun seekToOutput(outputMs: Long) {
         var remaining = outputMs.coerceAtLeast(0L)
@@ -108,8 +144,11 @@ class PreviewController(context: Context) {
         player.release()
     }
 
-    private fun applySpeed() {
-        clips.getOrNull(player.currentMediaItemIndex)?.let { player.setPlaybackSpeed(it.speed) }
+    private fun applyClipProps() {
+        clips.getOrNull(player.currentMediaItemIndex)?.let {
+            player.setPlaybackSpeed(it.speed)
+            player.volume = it.volume
+        }
     }
 
     private fun syncMusic(m: ExoPlayer) {

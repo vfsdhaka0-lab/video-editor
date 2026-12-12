@@ -1,43 +1,30 @@
-@file:OptIn(ExperimentalMaterial3Api::class)
+@file:OptIn(UnstableApi::class)
 
 package com.example.videoeditor.ui.editor
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.ui.Alignment
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Redo
+import androidx.compose.material.icons.automirrored.filled.Undo
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -48,24 +35,40 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.PlayerView
 import com.example.videoeditor.domain.model.ExportState
 import com.example.videoeditor.domain.model.TextItem
-import com.example.videoeditor.domain.model.TextPosition
 import com.example.videoeditor.ui.common.formatDuration
 
 @Composable
 fun EditorScreen(
     onBack: () -> Unit,
+    onAddClips: () -> Unit,
     viewModel: EditorViewModel = viewModel(factory = EditorViewModel.Factory),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val positionState = viewModel.position.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val view = LocalView.current
+    var dpPerSecond by rememberSaveable { mutableFloatStateOf(40f) }
 
     LaunchedEffect(Unit) { viewModel.open() }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { viewModel.pause() }
     DisposableEffect(Unit) { onDispose { viewModel.pause() } }
+    BackHandler(enabled = state.panel != EditorPanel.None) { viewModel.closePanel() }
+
+    // One position update per display frame while playing keeps the playhead perfectly smooth.
+    LaunchedEffect(state.isPlaying) {
+        if (state.isPlaying) {
+            while (true) {
+                withFrameNanos { }
+                viewModel.refreshPosition()
+            }
+        } else {
+            viewModel.refreshPosition()
+        }
+    }
 
     LaunchedEffect(state.message) {
         state.message?.let {
@@ -81,50 +84,81 @@ fun EditorScreen(
         onDispose { view.keepScreenOn = false }
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Editor") },
-                navigationIcon = { TextButton(onClick = onBack) { Text("Back") } },
-                actions = {
-                    Button(
-                        onClick = viewModel::openExportDialog,
-                        enabled = state.project.clips.isNotEmpty(),
-                        modifier = Modifier.padding(end = 8.dp),
-                    ) { Text("Export") }
-                },
-            )
-        },
-        snackbarHost = { SnackbarHost(snackbar) },
-    ) { padding ->
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .systemBarsPadding()
+    ) {
         if (state.isLoading) {
-            Box(Modifier.padding(padding).fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
-            }
+            CircularProgressIndicator(Modifier.align(Alignment.Center))
         } else {
-            Column(
-                Modifier
-                    .padding(padding)
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-            ) {
-                PreviewPane(viewModel.player, state.project.texts, state.positionMs)
-                TransportBar(
-                    isPlaying = state.isPlaying,
-                    positionMs = state.positionMs,
+            Column(Modifier.fillMaxSize()) {
+                TopBar(
+                    resolutionLabel = state.resolution.label,
+                    canExport = state.project.clips.isNotEmpty(),
+                    onClose = onBack,
+                    onToggleResolution = {
+                        val all = com.example.videoeditor.domain.model.ExportResolution.entries
+                        viewModel.setResolution(all[(all.indexOf(state.resolution) + 1) % all.size])
+                    },
+                    onExport = viewModel::openExportDialog,
+                )
+
+                val visibleTexts by remember(state.project.texts) {
+                    derivedStateOf {
+                        val p = positionState.value
+                        state.project.texts.filter { p >= it.startMs && p < it.endMs }
+                    }
+                }
+                PreviewArea(
+                    player = viewModel.player,
+                    ratio = state.project.frameRatio(),
+                    texts = visibleTexts,
+                    selectedTextId = state.selectedTextId,
+                    onTextDragStart = viewModel::beginTextDrag,
+                    onTextDrag = viewModel::dragText,
+                    modifier = Modifier.weight(1f),
+                )
+
+                TransportRow(
+                    position = positionState,
                     totalMs = state.project.totalDurationMs,
-                    onToggle = viewModel::togglePlay,
-                    onSeek = viewModel::scrubTo,
+                    isPlaying = state.isPlaying,
+                    canUndo = state.canUndo,
+                    canRedo = state.canRedo,
+                    onPlay = viewModel::togglePlay,
+                    onUndo = viewModel::undo,
+                    onRedo = viewModel::redo,
                 )
+
                 Timeline(
-                    clips = state.project.clips,
-                    selectedId = state.selectedClipId,
-                    positionMs = state.positionMs,
-                    onSelect = viewModel::selectClip,
+                    project = state.project,
+                    selectedClipId = state.selectedClipId,
+                    selectedTextId = state.selectedTextId,
+                    musicSelected = state.panel == EditorPanel.Audio,
+                    position = positionState,
+                    dpPerSecond = dpPerSecond,
+                    onZoom = { z -> dpPerSecond = (dpPerSecond * z).coerceIn(6f, 200f) },
+                    onScrubStart = viewModel::scrubStart,
+                    onScrubBy = viewModel::scrubBy,
+                    onScrubEnd = viewModel::scrubEnd,
+                    onSelectClip = viewModel::selectClip,
+                    onSelectText = viewModel::selectText,
+                    onSelectAudio = { viewModel.openPanel(EditorPanel.Audio) },
+                    onTrim = viewModel::setTrim,
+                    onAddClips = onAddClips,
+                    modifier = Modifier.height(150.dp),
                 )
-                ToolTabs(state, viewModel)
+
+                if (state.panel == EditorPanel.None) {
+                    ToolBar(state, viewModel)
+                } else {
+                    ToolPanel(state, viewModel)
+                }
             }
         }
+        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 96.dp))
     }
 
     if (state.showExportDialog) {
@@ -140,71 +174,128 @@ fun EditorScreen(
 }
 
 @Composable
-private fun PreviewPane(player: Player, texts: List<TextItem>, positionMs: Long) {
-    Box(Modifier.fillMaxWidth().height(240.dp).background(Color.Black)) {
-        AndroidView(
-            factory = { ctx ->
-                PlayerView(ctx).apply {
-                    useController = false
-                    this.player = player
-                }
-            },
-            modifier = Modifier.fillMaxSize(),
-        )
-        // Approximate text preview; the exported video renders the real overlay.
-        texts.filter { positionMs >= it.startMs && positionMs < it.endMs }.forEach { t ->
-            Text(
-                text = t.text,
-                color = Color(t.colorArgb),
-                fontSize = 22.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier
-                    .align(
-                        when (t.position) {
-                            TextPosition.Top -> Alignment.TopCenter
-                            TextPosition.Center -> Alignment.Center
-                            TextPosition.Bottom -> Alignment.BottomCenter
-                        }
-                    )
-                    .padding(16.dp),
-            )
-        }
-    }
-}
-
-@Composable
-private fun TransportBar(
-    isPlaying: Boolean,
-    positionMs: Long,
-    totalMs: Long,
-    onToggle: () -> Unit,
-    onSeek: (Long) -> Unit,
+private fun TopBar(
+    resolutionLabel: String,
+    canExport: Boolean,
+    onClose: () -> Unit,
+    onToggleResolution: () -> Unit,
+    onExport: () -> Unit,
 ) {
-    Column(Modifier.padding(horizontal = 12.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            FilledTonalButton(onClick = onToggle) { Text(if (isPlaying) "Pause" else "Play") }
-            Spacer(Modifier.width(12.dp))
-            Text("${formatDuration(positionMs)} / ${formatDuration(totalMs)}")
-        }
-        Slider(
-            value = positionMs.coerceIn(0L, totalMs).toFloat(),
-            onValueChange = { onSeek(it.toLong()) },
-            valueRange = 0f..maxOf(totalMs, 1L).toFloat(),
-        )
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButton(onClick = onClose) { Icon(Icons.Filled.Close, contentDescription = "Close") }
+        Spacer(Modifier.weight(1f))
+        TextButton(onClick = onToggleResolution) { Text(resolutionLabel, color = Color(0xFFD0D0D5)) }
+        Spacer(Modifier.width(4.dp))
+        Button(
+            onClick = onExport,
+            enabled = canExport,
+            shape = RoundedCornerShape(50),
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 6.dp),
+        ) { Text("Export", fontWeight = FontWeight.SemiBold) }
     }
 }
 
 @Composable
-private fun ToolTabs(state: EditorUiState, vm: EditorViewModel) {
-    var tab by rememberSaveable { mutableIntStateOf(0) }
-    TabRow(selectedTabIndex = tab) {
-        listOf("Clip", "Text", "Music").forEachIndexed { i, title ->
-            Tab(selected = tab == i, onClick = { tab = i }, text = { Text(title) })
+private fun PreviewArea(
+    player: Player,
+    ratio: Float,
+    texts: List<TextItem>,
+    selectedTextId: String?,
+    onTextDragStart: (String) -> Unit,
+    onTextDrag: (String, Float, Float) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        // The frame takes the shape of the chosen aspect ratio; the video is letterboxed inside it.
+        BoxWithConstraints(
+            Modifier
+                .padding(horizontal = 8.dp, vertical = 4.dp)
+                .aspectRatio(ratio)
+                .background(Color.Black)
+        ) {
+            val frameW = constraints.maxWidth.toFloat().coerceAtLeast(1f)
+            val frameH = constraints.maxHeight.toFloat().coerceAtLeast(1f)
+            AndroidView(
+                factory = { ctx ->
+                    PlayerView(ctx).apply {
+                        useController = false
+                        // No black flash when the playlist is rebuilt after an edit.
+                        setKeepContentOnPlayerReset(true)
+                        setShutterBackgroundColor(android.graphics.Color.TRANSPARENT)
+                        this.player = player
+                    }
+                },
+                modifier = Modifier.fillMaxSize(),
+            )
+            // Approximate text preview; the exported video renders the real overlay.
+            texts.forEach { t ->
+                key(t.id) {
+                    val fontSize = with(LocalDensity.current) { (frameH * 0.06f * t.sizeScale).toSp() }
+                    Text(
+                        text = t.text,
+                        color = Color(t.colorArgb),
+                        fontSize = fontSize,
+                        fontWeight = if (t.bold) FontWeight.Bold else FontWeight.Normal,
+                        modifier = Modifier
+                            .align(BiasAlignment(t.x * 2f - 1f, t.y * 2f - 1f))
+                            .then(
+                                if (t.id == selectedTextId)
+                                    Modifier.border(1.dp, Color.White.copy(alpha = 0.8f))
+                                else Modifier
+                            )
+                            .pointerInput(t.id) {
+                                detectDragGestures(onDragStart = { onTextDragStart(t.id) }) { change, drag ->
+                                    change.consume()
+                                    onTextDrag(t.id, drag.x / frameW, drag.y / frameH)
+                                }
+                            }
+                            .padding(4.dp),
+                    )
+                }
+            }
         }
     }
-    when (tab) {
-        0 -> ClipPanel(state, vm)
-        1 -> TextPanel(state, vm)
-        else -> MusicPanel(state, vm)
+}
+
+@Composable
+private fun TransportRow(
+    position: State<Long>,
+    totalMs: Long,
+    isPlaying: Boolean,
+    canUndo: Boolean,
+    canRedo: Boolean,
+    onPlay: () -> Unit,
+    onUndo: () -> Unit,
+    onRedo: () -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        TimeLabel(position, totalMs, Modifier.weight(1f))
+        FilledIconButton(
+            onClick = onPlay,
+            colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color.White, contentColor = Color.Black),
+        ) {
+            Icon(if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow, contentDescription = if (isPlaying) "Pause" else "Play")
+        }
+        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End) {
+            IconButton(onClick = onUndo, enabled = canUndo) { Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = "Undo") }
+            IconButton(onClick = onRedo, enabled = canRedo) { Icon(Icons.AutoMirrored.Filled.Redo, contentDescription = "Redo") }
+        }
     }
+}
+
+/** Separate composable so the per-frame time change only recomposes this label. */
+@Composable
+private fun TimeLabel(position: State<Long>, totalMs: Long, modifier: Modifier = Modifier) {
+    Text(
+        text = "${formatDuration(position.value)} / ${formatDuration(totalMs)}",
+        color = Color(0xFFD0D0D5),
+        fontSize = 13.sp,
+        modifier = modifier,
+    )
 }

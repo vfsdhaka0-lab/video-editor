@@ -62,6 +62,7 @@ import com.example.videoeditor.ui.permissions.MediaPermissions
 @Composable
 fun GalleryScreen(
     onContinue: (List<VideoItem>) -> Unit,
+    title: String = "Add videos",
     viewModel: GalleryViewModel = viewModel(factory = GalleryViewModel.Factory),
 ) {
     val context = LocalContext.current
@@ -82,13 +83,16 @@ fun GalleryScreen(
     }
 
     Scaffold(
-        topBar = { TopAppBar(title = { Text("Select videos") }) },
+        topBar = { TopAppBar(title = { Text(title) }) },
         bottomBar = {
             if (state.selectedIds.isNotEmpty()) {
                 SelectionBar(
                     count = state.selectedIds.size,
                     onClear = viewModel::clearSelection,
-                    onContinue = { onContinue(viewModel.selectedVideos()) },
+                    onContinue = {
+                        onContinue(viewModel.selectedVideos())
+                        viewModel.clearSelection()
+                    },
                 )
             }
         },
@@ -205,7 +209,7 @@ private fun SelectionBar(count: Int, onClear: () -> Unit, onContinue: () -> Unit
         ) {
             Text("$count selected", Modifier.weight(1f))
             OutlinedButton(onClick = onClear) { Text("Clear") }
-            Button(onClick = onContinue) { Text("Continue") }
+            Button(onClick = onContinue) { Text("Add ($count)") }
         }
     }
 }

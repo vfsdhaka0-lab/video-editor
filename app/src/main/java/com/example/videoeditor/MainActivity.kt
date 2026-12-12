@@ -1,7 +1,9 @@
 package com.example.videoeditor
 
+import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -13,24 +15,45 @@ import com.example.videoeditor.ui.editor.EditorScreen
 import com.example.videoeditor.ui.gallery.GalleryScreen
 import com.example.videoeditor.ui.theme.VideoEditorTheme
 
+private enum class Screen { Gallery, Editor, AddMore }
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        // The theme is always dark, so always use light system-bar icons.
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+        )
         val container = (application as VideoEditorApp).container
         setContent {
             VideoEditorTheme {
-                var showEditor by rememberSaveable { mutableStateOf(false) }
-                if (showEditor) {
-                    BackHandler { showEditor = false }
-                    EditorScreen(onBack = { showEditor = false })
-                } else {
-                    GalleryScreen(
+                var screen by rememberSaveable { mutableStateOf(Screen.Gallery) }
+                when (screen) {
+                    Screen.Gallery -> GalleryScreen(
+                        title = "Add videos",
                         onContinue = { videos ->
                             container.selection.set(videos)
-                            showEditor = true
+                            screen = Screen.Editor
                         },
                     )
+                    Screen.Editor -> {
+                        BackHandler { screen = Screen.Gallery }
+                        EditorScreen(
+                            onBack = { screen = Screen.Gallery },
+                            onAddClips = { screen = Screen.AddMore },
+                        )
+                    }
+                    Screen.AddMore -> {
+                        BackHandler { screen = Screen.Editor }
+                        GalleryScreen(
+                            title = "Add clips",
+                            onContinue = { videos ->
+                                container.selection.queueAppend(videos)
+                                screen = Screen.Editor
+                            },
+                        )
+                    }
                 }
             }
         }

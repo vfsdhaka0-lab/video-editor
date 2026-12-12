@@ -57,4 +57,19 @@ class TimelineOpsTest {
         assertEquals(listOf("b", "a", "c"), TimelineOps.move(p, "a", 1).clips.map { it.id })
         assertEquals(listOf("a", "b", "c"), TimelineOps.move(p, "a", -1).clips.map { it.id })
     }
+
+    @Test
+    fun duplicate_inserts_a_copy_after_the_clip() {
+        val p = EditProject(clips = listOf(clip("a"), clip("b")))
+        val r = TimelineOps.duplicate(p, "a") { "a2" }
+        assertEquals(listOf("a", "a2", "b"), r.clips.map { it.id })
+        assertEquals(20_000L + 10_000L, r.totalDurationMs)
+    }
+
+    @Test
+    fun volume_is_clamped() {
+        val p = EditProject(clips = listOf(clip("a")))
+        assertEquals(1f, TimelineOps.setVolume(p, "a", 3f).clips[0].volume)
+        assertEquals(0f, TimelineOps.setVolume(p, "a", -1f).clips[0].volume)
+    }
 }

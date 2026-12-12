@@ -4,6 +4,14 @@ A video editor for Android built with Kotlin, Jetpack Compose and Media3.
 
 **Stack:** Kotlin · Jetpack Compose (Material 3) · Media3 (ExoPlayer + Transformer) · MVVM · min SDK 26
 
+## Highlights
+
+- CapCut-style dark editor: fixed centre playhead, thumbnail timeline, pinch to zoom, drag trim handles
+- Undo / redo, split, duplicate, reorder, per-clip speed (0.5x-2x) and volume
+- Draggable text with colour, size, bold and a visible time range
+- Music track with volume, filters, brightness / contrast / saturation, aspect ratios (original, 16:9, 9:16, 1:1, 4:5)
+- Export to MP4 at 720p or 1080p with a progress bar
+
 ## Roadmap (v1)
 
 - [x] 1. Pick videos from the gallery
@@ -37,6 +45,9 @@ touches Media3 Transformer.
 | Merge | One `EditedMediaItemSequence` containing all clips in order |
 | Speed 0.5x-2x | `SpeedChangeEffect` (video) + `SonicAudioProcessor` (audio) per clip |
 | Text | Timed `TextOverlay` effects on the whole composition |
+| Filters / adjust | `RgbFilter`, `RgbAdjustment`, `HslAdjustment`, `Brightness`, `Contrast` (same effects in preview and export) |
+| Volume | `VolumeAudioProcessor` (16-bit PCM gain) per clip and for music |
+| Aspect ratio | Output frame from the chosen ratio; each clip is letterboxed with `Presentation` |
 | Music | Second, looping audio-only sequence mixed in by Transformer |
 | Export | `Transformer` to H.264/AAC MP4 at 720p or 1080p, then saved to Movies/VideoEditor |
 
@@ -71,7 +82,7 @@ Download it from the run's **Artifacts** section on GitHub.
 ## Known limitations (v1)
 
 - Exports must run with the app in the foreground (the screen is kept on). A foreground service would be the next step.
-- Music volume is not adjustable; you can mute the original audio instead.
+- No transitions between clips, keyframes, reverse or draft saving yet.
 - Text size and position in the export are approximate; check a test export and tune `CompositionBuilder`.
 - Android 8-9 saves exports to the app's own Movies folder instead of the shared gallery.
 - Going back to the gallery and continuing again starts a new project.

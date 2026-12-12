@@ -1,5 +1,3 @@
-@file:OptIn(ExperimentalMaterial3Api::class)
-
 package com.example.videoeditor.ui.editor
 
 import android.content.Intent
@@ -13,97 +11,16 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RangeSlider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.example.videoeditor.domain.model.ExportResolution
 import com.example.videoeditor.domain.model.ExportState
-import com.example.videoeditor.domain.model.TextItem
-import com.example.videoeditor.domain.model.TextPosition
-import com.example.videoeditor.ui.common.formatDuration
-import java.util.UUID
 
-private val TextColors = listOf(
-    "White" to 0xFFFFFFFF.toInt(),
-    "Yellow" to 0xFFFFEB3B.toInt(),
-    "Red" to 0xFFFF5252.toInt(),
-)
-
-@Composable
-fun AddTextDialog(
-    positionMs: Long,
-    totalMs: Long,
-    onAdd: (TextItem) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val total = maxOf(totalMs, 1000L).toFloat()
-    val end0 = minOf(positionMs.toFloat() + 3000f, total)
-    val start0 = minOf(positionMs.toFloat(), maxOf(0f, end0 - 1000f))
-
-    var text by remember { mutableStateOf("") }
-    var position by remember { mutableStateOf(TextPosition.Bottom) }
-    var colorIndex by remember { mutableIntStateOf(0) }
-    var range by remember { mutableStateOf(start0..end0) }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Add text") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = text,
-                    onValueChange = { text = it },
-                    label = { Text("Text") },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Text("Position")
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextPosition.entries.forEach { p ->
-                        FilterChip(selected = p == position, onClick = { position = p }, label = { Text(p.name) })
-                    }
-                }
-                Text("Colour")
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextColors.forEachIndexed { i, (label, _) ->
-                        FilterChip(selected = i == colorIndex, onClick = { colorIndex = i }, label = { Text(label) })
-                    }
-                }
-                Text("Visible: ${formatDuration(range.start.toLong())} – ${formatDuration(range.endInclusive.toLong())}")
-                RangeSlider(value = range, onValueChange = { range = it }, valueRange = 0f..total)
-            }
-        },
-        confirmButton = {
-            Button(
-                enabled = text.isNotBlank(),
-                onClick = {
-                    onAdd(
-                        TextItem(
-                            id = UUID.randomUUID().toString(),
-                            text = text.trim(),
-                            startMs = range.start.toLong(),
-                            endMs = range.endInclusive.toLong(),
-                            position = position,
-                            colorArgb = TextColors[colorIndex].second,
-                        )
-                    )
-                    onDismiss()
-                },
-            ) { Text("Add") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-    )
-}
-
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ExportDialog(
     export: ExportState,

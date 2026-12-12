@@ -8,11 +8,15 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.media3.common.Player
 import com.example.videoeditor.VideoEditorApp
 import com.example.videoeditor.domain.editing.TimelineOps
+import com.example.videoeditor.domain.model.AspectOption
+import com.example.videoeditor.domain.model.Clip
 import com.example.videoeditor.domain.model.EditProject
 import com.example.videoeditor.domain.model.ExportResolution
 import com.example.videoeditor.domain.model.ExportState
+import com.example.videoeditor.domain.model.FilterPreset
 import com.example.videoeditor.domain.model.MusicTrack
 import com.example.videoeditor.domain.model.TextItem
+import com.example.videoeditor.domain.model.VideoItem
 import com.example.videoeditor.domain.repository.ExportRepository
 import com.example.videoeditor.domain.repository.MediaRepository
 import com.example.videoeditor.domain.session.SelectionHolder
@@ -21,22 +25,25 @@ import com.example.videoeditor.editor.ExportManager
 import com.example.videoeditor.editor.PreviewController
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.io.File
+import java.util.UUID
+
+enum class EditorPanel { None, Speed, Volume, Audio, TextEdit, Filter, Adjust, Ratio }
 
 data class EditorUiState(
     val isLoading: Boolean = false,
     val project: EditProject = EditProject(),
     val selectedClipId: String? = null,
-    /** Playhead on the output timeline. */
-    val positionMs: Long = 0L,
+    val selectedTextId: String? = null,
+    val panel: EditorPanel = EditorPanel.None,
     val isPlaying: Boolean = false,
+    val canUndo: Boolean = false,
+    val canRedo: Boolean = false,
     val showExportDialog: Boolean = false,
     val resolution: ExportResolution = ExportResolution.P720,
     val export: ExportState = ExportState.Idle,
@@ -54,40 +61,59 @@ class EditorViewModel(
     private val _state = MutableStateFlow(EditorUiState())
     val state: StateFlow<EditorUiState> = _state.asStateFlow()
 
+    /**
+     * The playhead, kept apart from [state] on purpose: it changes every frame while playing, and
+     * only the few composables that draw it should react, not the whole screen.
+     */
+    private val _position = MutableStateFlow(0L)
+    val position: StateFlow<Long> = _position.asStateFlow()
+
     val player: Player get() = preview.player
 
+    private val undoStack = ArrayDeque<EditProject>()
+    private val redoStack = ArrayDeque<EditProject>()
+    private var textEditDirty = false
     private var openedVersion = -1
     private var exportJob: Job? = null
 
     init {
         preview.onPlayingChanged = { playing -> _state.update { it.copy(isPlaying = playing) } }
-        viewModelScope.launch {
-            while (isActive) {
-                delay(100)
-                if (preview.isPlaying) {
-                    _state.update { it.copy(positionMs = preview.currentOutputPositionMs()) }
-                }
-            }
-        }
     }
 
     // ---- loading ------------------------------------------------------------------------
 
-    /** Starts a fresh project from the gallery selection (once per selection). */
+    /** New project for a new gallery selection, or append clips picked with "+". */
     fun open() {
-        if (openedVersion == selection.version) return
-        openedVersion = selection.version
-        val videos = selection.videos
+        if (openedVersion != selection.version) {
+            openedVersion = selection.version
+            startProject(selection.videos)
+        } else {
+            val extra = selection.takeAppend()
+            if (extra.isNotEmpty()) appendVideos(extra)
+        }
+    }
+
+    private fun startProject(videos: List<VideoItem>) {
         viewModelScope.launch {
+            undoStack.clear()
+            redoStack.clear()
+            textEditDirty = false
             _state.value = EditorUiState(isLoading = true)
-            val resolved = mediaRepository.resolveMetadata(videos) // runs on IO
-            val clips = TimelineOps.clipsFrom(resolved)
-            _state.value = EditorUiState(
-                project = EditProject(clips = clips),
-                selectedClipId = clips.firstOrNull()?.id,
-            )
-            preview.setAudio(null, true)
+            val clips = TimelineOps.clipsFrom(mediaRepository.resolveMetadata(videos)) // IO
+            val project = EditProject(clips = clips)
+            _state.value = EditorUiState(project = project, selectedClipId = clips.firstOrNull()?.id)
+            _position.value = 0L
+            preview.setLook(project.look)
+            preview.setMusic(null, 1f)
             preview.setClips(clips, 0L)
+        }
+    }
+
+    private fun appendVideos(videos: List<VideoItem>) {
+        viewModelScope.launch {
+            val clips = TimelineOps.clipsFrom(mediaRepository.resolveMetadata(videos)) // IO
+            val p = _state.value.project
+            commit(p.copy(clips = p.clips + clips))
         }
     }
 
@@ -97,24 +123,51 @@ class EditorViewModel(
 
     fun pause() = preview.pause()
 
-    fun scrubTo(ms: Long) {
-        preview.seekToOutput(ms)
-        _state.update { it.copy(positionMs = ms) }
+    /** Called once per frame by the UI while playing, so the playhead moves smoothly. */
+    fun refreshPosition() {
+        val p = preview.currentOutputPositionMs()
+        if (p != _position.value) _position.value = p
     }
 
-    fun selectClip(id: String) {
-        val clips = _state.value.project.clips
-        val start = clips.takeWhile { it.id != id }.sumOf { it.outputDurationMs }
-        _state.update { it.copy(selectedClipId = id) }
-        scrubTo(start)
+    fun scrubStart() {
+        preview.pause()
+        preview.setSeekExact(false)
     }
 
-    // ---- timeline edits -----------------------------------------------------------------
+    fun scrubBy(deltaMs: Float) {
+        val total = _state.value.project.totalDurationMs
+        val next = (_position.value + deltaMs).toLong().coerceIn(0L, total)
+        _position.value = next
+        preview.seekToOutput(next)
+    }
+
+    fun scrubEnd() {
+        preview.setSeekExact(true)
+        preview.seekToOutput(_position.value)
+    }
+
+    // ---- selection and panels -----------------------------------------------------------
+
+    fun selectClip(id: String) = _state.update { it.copy(selectedClipId = id) }
+
+    fun selectText(id: String) {
+        textEditDirty = false
+        _state.update { it.copy(selectedTextId = id, panel = EditorPanel.TextEdit) }
+    }
+
+    fun openPanel(panel: EditorPanel) {
+        textEditDirty = false
+        _state.update { it.copy(panel = panel) }
+    }
+
+    fun closePanel() = openPanel(EditorPanel.None)
+
+    // ---- clip edits ---------------------------------------------------------------------
 
     fun split() {
         val s = _state.value
-        val result = TimelineOps.splitAt(s.project, s.positionMs)
-        if (result == null) post("Move the playhead inside a clip, away from its edges.") else applyProject(result)
+        val result = TimelineOps.splitAt(s.project, _position.value)
+        if (result == null) post("Move the playhead inside a clip, away from its edges.") else commit(result)
     }
 
     fun deleteSelected() {
@@ -124,56 +177,157 @@ class EditorViewModel(
             post("A project needs at least one clip.")
             return
         }
-        applyProject(TimelineOps.delete(s.project, id))
+        commit(TimelineOps.delete(s.project, id))
+    }
+
+    fun duplicateSelected() {
+        val s = _state.value
+        val id = s.selectedClipId ?: return
+        commit(TimelineOps.duplicate(s.project, id))
     }
 
     fun moveSelected(delta: Int) {
         val s = _state.value
         val id = s.selectedClipId ?: return
-        applyProject(TimelineOps.move(s.project, id, delta))
+        commit(TimelineOps.move(s.project, id, delta))
     }
 
     fun setTrim(clipId: String, startMs: Long, endMs: Long) =
-        applyProject(TimelineOps.setTrim(_state.value.project, clipId, startMs, endMs))
+        commit(TimelineOps.setTrim(_state.value.project, clipId, startMs, endMs))
 
     fun setSpeed(clipId: String, speed: Float) =
-        applyProject(TimelineOps.setSpeed(_state.value.project, clipId, speed))
+        commit(TimelineOps.setSpeed(_state.value.project, clipId, speed))
 
-    private fun applyProject(project: EditProject) {
-        val p = TimelineOps.normalize(project)
-        val pos = preview.currentOutputPositionMs().coerceIn(0L, p.totalDurationMs)
-        _state.update { s ->
-            val sel = s.selectedClipId?.takeIf { id -> p.clips.any { it.id == id } } ?: p.clips.firstOrNull()?.id
-            s.copy(project = p, selectedClipId = sel, positionMs = pos)
-        }
-        preview.setClips(p.clips, pos)
+    fun setVolume(clipId: String, volume: Float) =
+        commit(TimelineOps.setVolume(_state.value.project, clipId, volume))
+
+    // ---- text ---------------------------------------------------------------------------
+
+    fun addText() {
+        val p = _state.value.project
+        val total = p.totalDurationMs
+        if (total <= 0L) return
+        val end = minOf(_position.value + 3000L, total)
+        val start = maxOf(0L, minOf(_position.value, end - 1000L))
+        val item = TextItem(UUID.randomUUID().toString(), "Tap to edit", start, end)
+        commit(p.copy(texts = p.texts + item))
+        textEditDirty = true // the add is already one undo step; typing merges into it
+        _state.update { it.copy(selectedTextId = item.id, panel = EditorPanel.TextEdit) }
     }
 
-    // ---- text and music -----------------------------------------------------------------
+    /** Live edits (typing, sliders, dragging). The first one in a session is one undo step. */
+    fun editText(id: String, transform: (TextItem) -> TextItem) {
+        val p = _state.value.project
+        val next = p.copy(texts = p.texts.map { if (it.id == id) transform(it) else it })
+        commit(next, history = !textEditDirty)
+        textEditDirty = true
+    }
 
-    fun addText(item: TextItem) =
-        _state.update { it.copy(project = it.project.copy(texts = it.project.texts + item)) }
+    fun deleteText(id: String) {
+        val p = _state.value.project
+        commit(p.copy(texts = p.texts.filterNot { it.id == id }))
+        textEditDirty = false
+    }
 
-    fun removeText(id: String) =
-        _state.update { it.copy(project = it.project.copy(texts = it.project.texts.filterNot { t -> t.id == id })) }
+    fun beginTextDrag(id: String) = selectText(id)
+
+    fun dragText(id: String, dxFraction: Float, dyFraction: Float) = editText(id) {
+        it.copy(
+            x = (it.x + dxFraction).coerceIn(0.05f, 0.95f),
+            y = (it.y + dyFraction).coerceIn(0.05f, 0.95f),
+        )
+    }
+
+    // ---- music --------------------------------------------------------------------------
 
     fun setMusic(uri: String) {
         viewModelScope.launch {
             val track = MusicTrack(uri, mediaRepository.displayName(uri)) // IO
-            _state.update { it.copy(project = it.project.copy(music = track)) }
-            preview.setAudio(track, _state.value.project.keepOriginalAudio)
+            commit(_state.value.project.copy(music = track))
         }
     }
 
-    fun removeMusic() {
-        _state.update { it.copy(project = it.project.copy(music = null)) }
-        preview.setAudio(null, _state.value.project.keepOriginalAudio)
+    fun removeMusic() = commit(_state.value.project.copy(music = null))
+
+    fun setMusicVolume(volume: Float) = commit(_state.value.project.copy(musicVolume = volume.coerceIn(0f, 1f)))
+
+    // ---- look and canvas ----------------------------------------------------------------
+
+    fun setFilter(filter: FilterPreset) {
+        val p = _state.value.project
+        commit(p.copy(look = p.look.copy(filter = filter)))
     }
 
-    fun setKeepOriginalAudio(keep: Boolean) {
-        _state.update { it.copy(project = it.project.copy(keepOriginalAudio = keep)) }
-        preview.setAudio(_state.value.project.music, keep)
+    fun setAdjust(brightness: Float, contrast: Float, saturation: Float) {
+        val p = _state.value.project
+        commit(p.copy(look = p.look.copy(brightness = brightness, contrast = contrast, saturation = saturation)))
     }
+
+    fun resetLook() {
+        val p = _state.value.project
+        commit(p.copy(look = com.example.videoeditor.domain.model.Look()))
+    }
+
+    fun setAspect(aspect: AspectOption) = commit(_state.value.project.copy(aspect = aspect))
+
+    // ---- undo / redo --------------------------------------------------------------------
+
+    fun undo() {
+        val previous = undoStack.removeLastOrNull() ?: return
+        redoStack.addLast(_state.value.project)
+        commit(previous, history = false)
+    }
+
+    fun redo() {
+        val next = redoStack.removeLastOrNull() ?: return
+        undoStack.addLast(_state.value.project)
+        commit(next, history = false)
+    }
+
+    /** Single entry point for every project change: history, selection, then preview sync. */
+    private fun commit(newProject: EditProject, history: Boolean = true) {
+        val old = _state.value.project
+        val p = TimelineOps.normalize(newProject)
+        if (p == old) {
+            refreshHistoryFlags()
+            return
+        }
+        if (history) {
+            undoStack.addLast(old)
+            if (undoStack.size > MAX_HISTORY) undoStack.removeFirst()
+            redoStack.clear()
+        }
+        val pos = _position.value.coerceIn(0L, p.totalDurationMs)
+
+        _state.update { s ->
+            val clipId = s.selectedClipId?.takeIf { id -> p.clips.any { it.id == id } } ?: p.clips.firstOrNull()?.id
+            val textId = s.selectedTextId?.takeIf { id -> p.texts.any { it.id == id } }
+            s.copy(
+                project = p,
+                selectedClipId = clipId,
+                selectedTextId = textId,
+                panel = if (s.panel == EditorPanel.TextEdit && textId == null) EditorPanel.None else s.panel,
+                canUndo = undoStack.isNotEmpty(),
+                canRedo = redoStack.isNotEmpty(),
+            )
+        }
+
+        if (old.clips.map { it.structure() } != p.clips.map { it.structure() }) {
+            preview.setClips(p.clips, pos)
+            _position.value = pos
+        } else if (old.clips != p.clips) {
+            preview.updateClips(p.clips)
+            _position.value = preview.currentOutputPositionMs().coerceIn(0L, p.totalDurationMs)
+        }
+        if (old.look != p.look) preview.setLook(p.look)
+        if (old.music != p.music || old.musicVolume != p.musicVolume) preview.setMusic(p.music, p.musicVolume)
+    }
+
+    private fun refreshHistoryFlags() =
+        _state.update { it.copy(canUndo = undoStack.isNotEmpty(), canRedo = redoStack.isNotEmpty()) }
+
+    /** Identity of "what media plays": if unchanged, the player playlist is left alone. */
+    private fun Clip.structure() = "$id|$uri|$trimStartMs|$trimEndMs"
 
     // ---- export -------------------------------------------------------------------------
 
@@ -237,6 +391,8 @@ class EditorViewModel(
     }
 
     companion object {
+        private const val MAX_HISTORY = 50
+
         val Factory = viewModelFactory {
             initializer {
                 val c = (this[APPLICATION_KEY] as VideoEditorApp).container
