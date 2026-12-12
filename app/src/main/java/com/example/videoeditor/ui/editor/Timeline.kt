@@ -420,7 +420,10 @@ private fun TimeRuler(position: State<Long>, pxPerMs: Float, totalMs: Long, modi
         while (t <= pos + halfMs && t <= totalMs) {
             val x = center + (t - pos) * pxPerMs
             drawLine(Color(0xFF55555A), Offset(x, size.height - 6.dp.toPx()), Offset(x, size.height), 1.dp.toPx())
-            drawText(measurer, formatDuration(t), topLeft = Offset(x + 3.dp.toPx(), 0f), style = style)
+            // drawText throws if the label would start past the right edge, so only draw labels that fit.
+            if (x >= 0f && x <= size.width - 44.dp.toPx()) {
+                drawText(measurer, formatDuration(t), topLeft = Offset(x + 3.dp.toPx(), 0f), style = style)
+            }
             t += stepMs
         }
     }
