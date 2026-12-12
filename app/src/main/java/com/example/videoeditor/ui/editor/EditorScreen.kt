@@ -213,7 +213,7 @@ private fun PreviewArea(
         BoxWithConstraints(
             Modifier
                 .padding(horizontal = 8.dp, vertical = 4.dp)
-                .aspectRatio(ratio)
+                .aspectRatio(ratio.coerceIn(0.25f, 4f))
                 .background(Color.Black)
         ) {
             val frameW = constraints.maxWidth.toFloat().coerceAtLeast(1f)

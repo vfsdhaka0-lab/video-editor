@@ -11,9 +11,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import com.example.videoeditor.ui.CrashReportScreen
 import com.example.videoeditor.ui.editor.EditorScreen
 import com.example.videoeditor.ui.gallery.GalleryScreen
 import com.example.videoeditor.ui.theme.VideoEditorTheme
+import com.example.videoeditor.util.CrashLogger
 
 private enum class Screen { Gallery, Editor, AddMore }
 
@@ -28,7 +31,16 @@ class MainActivity : ComponentActivity() {
         val container = (application as VideoEditorApp).container
         setContent {
             VideoEditorTheme {
+                var crash by remember { mutableStateOf(CrashLogger.read(this@MainActivity)) }
                 var screen by rememberSaveable { mutableStateOf(Screen.Gallery) }
+                val report = crash
+                if (report != null) {
+                    CrashReportScreen(report, onClose = {
+                        CrashLogger.clear(this@MainActivity)
+                        crash = null
+                    })
+                    return@VideoEditorTheme
+                }
                 when (screen) {
                     Screen.Gallery -> GalleryScreen(
                         title = "Add videos",

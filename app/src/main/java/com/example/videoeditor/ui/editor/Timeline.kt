@@ -407,7 +407,7 @@ private val RulerSteps = longArrayOf(500, 1_000, 2_000, 5_000, 10_000, 15_000, 3
 
 @Composable
 private fun TimeRuler(position: State<Long>, pxPerMs: Float, totalMs: Long, modifier: Modifier) {
-    val measurer = rememberTextMeasurer()
+    val measurer = rememberTextMeasurer(cacheSize = 64)
     val style = remember { TextStyle(color = Color(0xFF9A9AA0), fontSize = 10.sp) }
     val minGapPx = with(LocalDensity.current) { 64.dp.toPx() }
     val stepMs = RulerSteps.firstOrNull { it * pxPerMs >= minGapPx } ?: RulerSteps.last()

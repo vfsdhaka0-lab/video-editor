@@ -5,6 +5,7 @@ import coil.ImageLoader
 import coil.ImageLoaderFactory
 import coil.decode.VideoFrameDecoder
 import com.example.videoeditor.di.AppContainer
+import com.example.videoeditor.util.CrashLogger
 
 class VideoEditorApp : Application(), ImageLoaderFactory {
 
@@ -13,6 +14,7 @@ class VideoEditorApp : Application(), ImageLoaderFactory {
 
     override fun onCreate() {
         super.onCreate()
+        CrashLogger.install(this)
         container = AppContainer(this)
     }
 

@@ -81,8 +81,17 @@ class PreviewController(context: Context) {
         applyClipProps()
     }
 
+    private var effectsApplied = false
+
     fun setLook(look: Look) {
-        player.setVideoEffects(LookEffects.build(look))
+        val effects = LookEffects.build(look)
+        if (effects.isEmpty() && !effectsApplied) return
+        try {
+            player.setVideoEffects(effects)
+            effectsApplied = effects.isNotEmpty()
+        } catch (e: Exception) {
+            // The preview just shows the unfiltered video; the export still applies the look.
+        }
     }
 
     fun setMusic(music: MusicTrack?, volume: Float) {

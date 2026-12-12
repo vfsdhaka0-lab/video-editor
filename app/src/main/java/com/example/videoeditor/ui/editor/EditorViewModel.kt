@@ -103,7 +103,6 @@ class EditorViewModel(
             val project = EditProject(clips = clips)
             _state.value = EditorUiState(project = project, selectedClipId = clips.firstOrNull()?.id)
             _position.value = 0L
-            preview.setLook(project.look)
             preview.setMusic(null, 1f)
             preview.setClips(clips, 0L)
         }
