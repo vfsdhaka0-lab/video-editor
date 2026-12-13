@@ -6,6 +6,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -31,6 +36,7 @@ fun ExportDialog(
     onClose: () -> Unit,
 ) {
     val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
     val busy = export is ExportState.Running || export is ExportState.Saving
 
     AlertDialog(
@@ -57,7 +63,14 @@ fun ExportDialog(
                     LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                 }
                 is ExportState.Done -> Text("Saved to ${export.location}")
-                is ExportState.Failed -> Text("Export failed: ${export.message}")
+                is ExportState.Failed -> Column(
+                    Modifier.heightIn(max = 260.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text("Export failed", fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                    Text(export.message)
+                    Text("Tap Copy and send this to get it fixed.")
+                }
             }
         },
         confirmButton = {
@@ -76,7 +89,10 @@ fun ExportDialog(
                     }
                     TextButton(onClick = onClose) { Text("Done") }
                 }
-                is ExportState.Failed -> TextButton(onClick = onClose) { Text("Close") }
+                is ExportState.Failed -> Row {
+                    TextButton(onClick = { clipboard.setText(AnnotatedString(export.message)) }) { Text("Copy") }
+                    TextButton(onClick = onClose) { Text("Close") }
+                }
                 else -> {}
             }
         },

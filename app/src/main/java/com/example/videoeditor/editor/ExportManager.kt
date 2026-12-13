@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import android.util.Log
 import java.io.File
 
 sealed interface ExportEvent {
@@ -56,7 +57,7 @@ class ExportManager(context: Context) {
                     exportResult: ExportResult,
                     exportException: ExportException,
                 ) {
-                    trySend(ExportEvent.Error(exportException.message ?: "Export failed"))
+                    trySend(ExportEvent.Error(describe(exportException)))
                     close()
                 }
             })
@@ -84,6 +85,22 @@ class ExportManager(context: Context) {
             if (!finished) {
                 transformer.cancel()
                 outFile.delete()
+            }
+        }
+    }
+
+    /** The top-level message is generic ("Asset loader error"); the code and causes say what failed. */
+    private fun describe(e: ExportException): String {
+        Log.e("ExportManager", "Export failed", e)
+        return buildString {
+            append(e.message ?: "Export failed")
+            append("\nCode: ").append(e.errorCodeName)
+            var cause: Throwable? = e.cause
+            var depth = 0
+            while (cause != null && depth < 4) {
+                append("\n").append(cause.javaClass.simpleName).append(": ").append(cause.message ?: "")
+                cause = cause.cause
+                depth++
             }
         }
     }
