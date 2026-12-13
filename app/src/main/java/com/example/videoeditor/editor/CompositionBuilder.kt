@@ -73,7 +73,9 @@ object CompositionBuilder {
             videoEffects += OverlayEffect(ImmutableList.copyOf(overlays))
         }
 
-        val builder = Composition.Builder(sequences)
+        // Some clips have no audio track (or are muted). Forcing an audio track makes Transformer fill
+        // those parts with silence instead of failing with "preceding MediaItem does not contain any track".
+        val builder = Composition.Builder(sequences).experimentalSetForceAudioTrack(true)
         if (videoEffects.isNotEmpty()) {
             builder.setEffects(Effects(emptyList<AudioProcessor>(), videoEffects))
         }
