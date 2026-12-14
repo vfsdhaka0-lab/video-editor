@@ -2,13 +2,17 @@
 
 package com.example.videoeditor.ui.editor
 
-import android.graphics.Typeface
+import android.graphics.Bitmap
 import android.view.LayoutInflater
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateRotation
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -22,18 +26,18 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChanged
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -49,7 +53,13 @@ import com.example.videoeditor.domain.editing.TextAnimations
 import com.example.videoeditor.domain.model.ExportResolution
 import com.example.videoeditor.domain.model.ExportState
 import com.example.videoeditor.domain.model.Look
-import com.example.videoeditor.domain.model.TextAlignOption
+import com.example.videoeditor.domain.model.TextAnim
+import com.example.videoeditor.editor.TextBitmapRenderer
+import com.example.videoeditor.domain.editing.TimelineOps
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.roundToInt
+import kotlin.math.sin
 import com.example.videoeditor.domain.model.TextItem
 import com.example.videoeditor.ui.common.formatDuration
 
@@ -133,11 +143,20 @@ fun EditorScreen(
                         state.project.texts.filter { p >= it.startMs && p < it.endMs }
                     }
                 }
+                // The preview shows the colour look of the clip under the playhead.
+                val currentLook by remember(state.project.clips) {
+                    derivedStateOf {
+                        val clips = state.project.clips
+                        val i = TimelineOps.locate(clips, positionState.value)?.first ?: clips.lastIndex
+                        clips.getOrNull(i)?.look ?: Look()
+                    }
+                }
                 PreviewArea(
                     player = viewModel.player,
                     ratio = state.project.frameRatio(),
-                    look = state.project.look,
-                    texts = visibleTexts,
+                    look = currentLook,
+                    allTexts = state.project.texts,
+                    visibleTexts = visibleTexts,
                     selectedTextId = state.selectedTextId,
                     position = positionState,
                     onTextPress = viewModel::beginTextDrag,
@@ -224,12 +243,19 @@ private fun TopBar(
     }
 }
 
+/** Everything that changes how a text looks, except where and when it is shown. */
+private fun TextItem.renderKey() = copy(
+    startMs = 0L, endMs = 0L, x = 0f, y = 0f, rotation = 0f, opacity = 1f,
+    animIn = TextAnim.None, animOut = TextAnim.None,
+)
+
 @Composable
 private fun PreviewArea(
     player: Player,
     ratio: Float,
     look: Look,
-    texts: List<TextItem>,
+    allTexts: List<TextItem>,
+    visibleTexts: List<TextItem>,
     selectedTextId: String?,
     position: State<Long>,
     onTextPress: (String) -> Unit,
@@ -244,8 +270,8 @@ private fun PreviewArea(
                 .aspectRatio(ratio.coerceIn(0.25f, 4f))
                 .background(Color.Black)
         ) {
-            val frameW = constraints.maxWidth.toFloat().coerceAtLeast(1f)
-            val frameH = constraints.maxHeight.toFloat().coerceAtLeast(1f)
+            val frameW = constraints.maxWidth.coerceAtLeast(1)
+            val frameH = constraints.maxHeight.coerceAtLeast(1)
             AndroidView(
                 factory = { ctx ->
                     (LayoutInflater.from(ctx).inflate(R.layout.preview_player, null, false) as PlayerView).apply {
@@ -258,43 +284,96 @@ private fun PreviewArea(
                 update = { applyLook(it, look) },
                 modifier = Modifier.fillMaxSize(),
             )
-            // Approximate text preview; the exported video renders the real overlay.
-            texts.forEach { t ->
-                key(t.id) {
-                    PreviewText(t, t.id == selectedTextId, frameW, frameH, position, onTextPress, onTextTransform)
+
+            // Text is drawn from the very same renderer the export uses, so what you see is what you get.
+            // Bitmaps are only rebuilt when a text's look changes, never while it is dragged or animated.
+            val cache = remember { HashMap<String, Pair<Any, Bitmap>>() }
+            val bitmaps: Map<String, Bitmap> = remember(allTexts.map { it.renderKey() }, frameW, frameH) {
+                val out = HashMap<String, Bitmap>()
+                allTexts.filter { it.text.isNotBlank() }.forEach { t ->
+                    val key: Any = Triple(t.renderKey(), frameW, frameH)
+                    val cached = cache[t.id]
+                    val bmp = if (cached != null && cached.first == key) cached.second
+                    else TextBitmapRenderer.renderTight(t, frameW, frameH).also { cache[t.id] = key to it }
+                    out[t.id] = bmp
+                }
+                cache.keys.retainAll(out.keys)
+                out
+            }
+
+            visibleTexts.forEach { t ->
+                val bmp = bitmaps[t.id]
+                if (bmp != null) {
+                    key(t.id) {
+                        PreviewTextLayer(t, bmp, t.id == selectedTextId, frameW.toFloat(), frameH.toFloat(), position)
+                    }
                 }
             }
+
+            // Touch layer: tap a text to select it; drag, pinch and twist to move, resize and rotate it.
+            val visibleState = rememberUpdatedState(visibleTexts)
+            val bitmapsState = rememberUpdatedState(bitmaps)
+            val selectedState = rememberUpdatedState(selectedTextId)
+            val pressState = rememberUpdatedState(onTextPress)
+            val transformState = rememberUpdatedState(onTextTransform)
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .pointerInput(frameW, frameH) {
+                        val slop = 16.dp.toPx()
+                        fun findHit(p: Offset): String? {
+                            for (t in visibleState.value.asReversed()) {
+                                val b = bitmapsState.value[t.id] ?: continue
+                                val dx = p.x - t.x * frameW
+                                val dy = p.y - t.y * frameH
+                                val rad = Math.toRadians(-t.rotation.toDouble())
+                                val rx = dx * cos(rad) - dy * sin(rad)
+                                val ry = dx * sin(rad) + dy * cos(rad)
+                                if (abs(rx) <= b.width / 2f + slop && abs(ry) <= b.height / 2f + slop) return t.id
+                            }
+                            return null
+                        }
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false)
+                            val hit = findHit(down.position)
+                            if (hit != null) pressState.value(hit)
+                            do {
+                                val event = awaitPointerEvent()
+                                // A second finger can transform the selected text even if it started elsewhere.
+                                val target = hit ?: if (event.changes.size >= 2) selectedState.value else null
+                                if (target != null) {
+                                    val zoom = event.calculateZoom()
+                                    val pan = event.calculatePan()
+                                    val rotation = event.calculateRotation()
+                                    if (zoom != 1f || rotation != 0f || pan != Offset.Zero) {
+                                        transformState.value(target, pan.x / frameW, pan.y / frameH, zoom, rotation)
+                                        event.changes.forEach { if (it.positionChanged()) it.consume() }
+                                    }
+                                }
+                            } while (event.changes.any { it.pressed })
+                        }
+                    }
+            )
         }
     }
 }
 
 @Composable
-private fun BoxScope.PreviewText(
+private fun BoxScope.PreviewTextLayer(
     t: TextItem,
+    bmp: Bitmap,
     selected: Boolean,
     frameW: Float,
     frameH: Float,
     position: State<Long>,
-    onPress: (String) -> Unit,
-    onTransform: (String, Float, Float, Float, Float) -> Unit,
 ) {
-    val fontSize = with(LocalDensity.current) { (frameH * 0.06f * t.sizeScale).toSp() }
-    val family = remember(t.font) { FontFamily(Typeface.create(t.font.family, Typeface.NORMAL)) }
-    Text(
-        text = t.text,
-        color = Color(t.colorArgb),
-        fontSize = fontSize,
-        fontFamily = family,
-        fontWeight = if (t.bold) FontWeight.Bold else FontWeight.Normal,
-        fontStyle = if (t.italic) FontStyle.Italic else FontStyle.Normal,
-        textDecoration = if (t.underline) TextDecoration.Underline else null,
-        textAlign = when (t.align) {
-            TextAlignOption.Left -> TextAlign.Start
-            TextAlignOption.Center -> TextAlign.Center
-            TextAlignOption.Right -> TextAlign.End
-        },
-        modifier = Modifier
-            .align(BiasAlignment(t.x * 2f - 1f, t.y * 2f - 1f))
+    val density = LocalDensity.current
+    val image = remember(bmp) { bmp.asImageBitmap() }
+    Box(
+        Modifier
+            .align(Alignment.TopStart)
+            .offset { IntOffset((t.x * frameW - bmp.width / 2f).roundToInt(), (t.y * frameH - bmp.height / 2f).roundToInt()) }
+            .requiredSize(with(density) { bmp.width.toDp() }, with(density) { bmp.height.toDp() })
             .graphicsLayer {
                 // Read in the draw phase: the animation follows the playhead without recomposing.
                 val a = TextAnimations.evaluate(t, position.value)
@@ -304,16 +383,10 @@ private fun BoxScope.PreviewText(
                 translationY = a.offsetY * frameH
                 rotationZ = t.rotation
             }
-            .then(if (selected) Modifier.border(1.dp, Color.White.copy(alpha = 0.8f)) else Modifier)
-            .pointerInput(t.id) { detectTapGestures(onPress = { onPress(t.id) }) }
-            .pointerInput(t.id, frameW, frameH) {
-                detectTransformGestures { _, pan, zoom, rotation ->
-                    onTransform(t.id, pan.x / frameW, pan.y / frameH, zoom, rotation)
-                }
-            }
-            .then(if (t.backgroundArgb != 0) Modifier.background(Color(t.backgroundArgb)) else Modifier)
-            .padding(4.dp),
-    )
+    ) {
+        Image(bitmap = image, contentDescription = null, contentScale = ContentScale.FillBounds, modifier = Modifier.fillMaxSize())
+        if (selected) Box(Modifier.fillMaxSize().border(1.dp, Color.White.copy(alpha = 0.9f)))
+    }
 }
 
 @Composable

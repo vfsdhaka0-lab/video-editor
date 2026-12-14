@@ -72,4 +72,17 @@ class TimelineOpsTest {
         assertEquals(1f, TimelineOps.setVolume(p, "a", 3f).clips[0].volume)
         assertEquals(0f, TimelineOps.setVolume(p, "a", -1f).clips[0].volume)
     }
+
+    @Test
+    fun look_applies_to_one_clip_or_to_all() {
+        val p = EditProject(clips = listOf(clip("a"), clip("b")))
+        val look = com.example.videoeditor.domain.model.Look(
+            filter = com.example.videoeditor.domain.model.FilterPreset.Warm,
+        )
+        val one = TimelineOps.setLook(p, "a", look)
+        assertEquals(look, one.clips[0].look)
+        assertEquals(com.example.videoeditor.domain.model.Look(), one.clips[1].look)
+        val all = TimelineOps.applyLookToAll(one, look)
+        assertEquals(look, all.clips[1].look)
+    }
 }

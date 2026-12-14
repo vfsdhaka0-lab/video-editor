@@ -2,6 +2,7 @@
 
 package com.example.videoeditor.editor
 
+import android.graphics.Bitmap
 import android.graphics.Typeface
 import android.text.SpannableString
 import android.text.Spanned
@@ -18,6 +19,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.audio.SonicAudioProcessor
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.effect.BitmapOverlay
 import androidx.media3.effect.OverlayEffect
 import androidx.media3.effect.OverlaySettings
 import androidx.media3.effect.Presentation
@@ -51,7 +53,7 @@ object CompositionBuilder {
         require(project.clips.isNotEmpty()) { "Nothing to export" }
         val (outW, outH) = outputSize(project, resolution)
 
-        val items = project.clips.map { clip -> editedItem(clip, outW, outH, project.look) }
+        val items = project.clips.map { clip -> editedItem(clip, outW, outH) }
         val sequences = mutableListOf(EditedMediaItemSequence.Builder(*items.toTypedArray()).build())
 
         project.music?.let { music ->
@@ -69,7 +71,7 @@ object CompositionBuilder {
         val videoEffects = mutableListOf<Effect>()
         val texts = project.texts.filter { it.text.isNotBlank() }
         if (texts.isNotEmpty()) {
-            val overlays: List<TextureOverlay> = texts.map { TimedTextOverlay(it, outH) }
+            val overlays: List<TextureOverlay> = texts.map { TimedTextOverlay(it, outW, outH) }
             videoEffects += OverlayEffect(ImmutableList.copyOf(overlays))
         }
 
@@ -90,7 +92,7 @@ object CompositionBuilder {
         return (w - w % 2) to (h - h % 2)
     }
 
-    private fun editedItem(clip: Clip, outW: Int, outH: Int, look: Look): EditedMediaItem {
+    private fun editedItem(clip: Clip, outW: Int, outH: Int): EditedMediaItem {
         val mediaItem = MediaItem.Builder()
             .setUri(clip.uri)
             .setClippingConfiguration(
@@ -108,7 +110,7 @@ object CompositionBuilder {
             videoEffects += SpeedChangeEffect(clip.speed)
         }
         if (clip.volume != 1f && clip.volume > 0f) audioProcessors += VolumeAudioProcessor(clip.volume)
-        videoEffects += LookEffects.build(look)
+        videoEffects += LookEffects.build(clip.look)
         videoEffects += Presentation.createForWidthAndHeight(outW, outH, Presentation.LAYOUT_SCALE_TO_FIT)
 
         return EditedMediaItem.Builder(mediaItem)
@@ -118,49 +120,37 @@ object CompositionBuilder {
     }
 }
 
-/** Draws [item] between its start and end time, with its font, style, position and animations. */
-private class TimedTextOverlay(private val item: TextItem, frameHeight: Int) : TextOverlay() {
+/**
+ * Draws one text item as a full-frame bitmap, rendered by [TextBitmapRenderer], the same code the
+ * live preview uses, so the exported text matches what you saw while editing. Because the bitmap is
+ * exactly the size of the video frame, it covers the frame however Media3 sizes overlays.
+ * Fade, pop and slide are done with the overlay's alpha, scale and anchor.
+ */
+private class TimedTextOverlay(
+    private val item: TextItem,
+    private val frameW: Int,
+    private val frameH: Int,
+) : BitmapOverlay() {
 
-    // Same instance every call so Media3 does not re-render the text bitmap each frame.
-    private val spannable = SpannableString(item.text).apply {
-        val n = length
-        fun span(what: Any) = setSpan(what, 0, n, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-        span(ForegroundColorSpan(item.colorArgb))
-        span(AbsoluteSizeSpan((frameHeight * 0.06f * item.sizeScale).toInt().coerceAtLeast(8)))
-        span(TypefaceSpan(item.font.family))
-        val style = when {
-            item.bold && item.italic -> Typeface.BOLD_ITALIC
-            item.bold -> Typeface.BOLD
-            item.italic -> Typeface.ITALIC
-            else -> Typeface.NORMAL
-        }
-        if (style != Typeface.NORMAL) span(StyleSpan(style))
-        if (item.underline) span(UnderlineSpan())
-        if (item.backgroundArgb != 0) span(BackgroundColorSpan(item.backgroundArgb))
-        span(
-            AlignmentSpan.Standard(
-                when (item.align) {
-                    TextAlignOption.Left -> Layout.Alignment.ALIGN_NORMAL
-                    TextAlignOption.Center -> Layout.Alignment.ALIGN_CENTER
-                    TextAlignOption.Right -> Layout.Alignment.ALIGN_OPPOSITE
-                }
-            )
-        )
-    }
+    // Rendered on first use, on Transformer's GL thread rather than the main thread.
+    private val frameBitmap: Bitmap by lazy { TextBitmapRenderer.renderFrame(item, frameW, frameH) }
 
-    // Overlay anchors run -1..1 (y up); the project stores 0..1 (y down).
-    private val anchorX = item.x * 2f - 1f
+    // Text centre in overlay coordinates (-1..1, y up).
+    private val centerX = item.x * 2f - 1f
+    private val centerY = 1f - item.y * 2f
 
-    override fun getText(presentationTimeUs: Long): SpannableString = spannable
+    override fun getBitmap(presentationTimeUs: Long): Bitmap = frameBitmap
 
     override fun getOverlaySettings(presentationTimeUs: Long): OverlaySettings {
         val t = presentationTimeUs / 1000
         val visible = t >= item.startMs && t < item.endMs
         val a = TextAnimations.evaluate(item, t)
+        val s = a.scale
+        // Scaling a full-frame overlay moves its text towards the centre; shift it back so the
+        // text grows and shrinks around its own centre. Slide moves it down (y is up here).
         return OverlaySettings.Builder()
-            .setBackgroundFrameAnchor(anchorX, 1f - (item.y + a.offsetY) * 2f)
-            .setScale(a.scale, a.scale)
-            .setRotationDegrees(-item.rotation)
+            .setBackgroundFrameAnchor((1f - s) * centerX, (1f - s) * centerY - a.offsetY * 2f)
+            .setScale(s, s)
             .setAlphaScale(if (visible) a.alpha else 0f)
             .build()
     }

@@ -2,6 +2,7 @@ package com.example.videoeditor.domain.editing
 
 import com.example.videoeditor.domain.model.Clip
 import com.example.videoeditor.domain.model.EditProject
+import com.example.videoeditor.domain.model.Look
 import com.example.videoeditor.domain.model.VideoItem
 import java.util.UUID
 
@@ -57,6 +58,12 @@ object TimelineOps {
 
     fun setVolume(p: EditProject, clipId: String, volume: Float): EditProject =
         p.mapClip(clipId) { it.copy(volume = volume.coerceIn(0f, 1f)) }
+
+    fun setLook(p: EditProject, clipId: String, look: Look): EditProject =
+        p.mapClip(clipId) { it.copy(look = look) }
+
+    fun applyLookToAll(p: EditProject, look: Look): EditProject =
+        p.copy(clips = p.clips.map { it.copy(look = look) })
 
     fun duplicate(
         p: EditProject,

@@ -14,6 +14,7 @@ import com.example.videoeditor.domain.model.EditProject
 import com.example.videoeditor.domain.model.ExportResolution
 import com.example.videoeditor.domain.model.ExportState
 import com.example.videoeditor.domain.model.FilterPreset
+import com.example.videoeditor.domain.model.Look
 import com.example.videoeditor.domain.model.MusicTrack
 import com.example.videoeditor.domain.model.TextItem
 import com.example.videoeditor.domain.model.VideoItem
@@ -219,7 +220,11 @@ class EditorViewModel(
 
     // ---- selection and panels -----------------------------------------------------------
 
-    fun selectClip(id: String) = _state.update { it.copy(selectedClipId = id) }
+    fun selectClip(id: String) {
+        _state.update { it.copy(selectedClipId = id) }
+        val panel = _state.value.panel
+        if (panel == EditorPanel.Filter || panel == EditorPanel.Adjust) moveToSelectedClip()
+    }
 
     fun selectText(id: String) {
         textEditDirty = false
@@ -229,6 +234,7 @@ class EditorViewModel(
     fun openPanel(panel: EditorPanel) {
         textEditDirty = false
         _state.update { it.copy(panel = panel) }
+        if (panel == EditorPanel.Filter || panel == EditorPanel.Adjust) moveToSelectedClip()
     }
 
     fun closePanel() = openPanel(EditorPanel.None)
@@ -337,19 +343,40 @@ class EditorViewModel(
 
     // ---- look and canvas ----------------------------------------------------------------
 
-    fun setFilter(filter: FilterPreset) {
-        val p = _state.value.project
-        commit(p.copy(look = p.look.copy(filter = filter)))
+    /** Filters and adjustments apply to the selected clip only. */
+    fun setFilter(filter: FilterPreset) = updateSelectedLook { it.copy(filter = filter) }
+
+    fun setAdjust(brightness: Float, contrast: Float, saturation: Float) =
+        updateSelectedLook { it.copy(brightness = brightness, contrast = contrast, saturation = saturation) }
+
+    fun resetLook() = updateSelectedLook { Look() }
+
+    fun applyLookToAll() {
+        val s = _state.value
+        val clip = s.project.clips.firstOrNull { it.id == s.selectedClipId } ?: return
+        commit(TimelineOps.applyLookToAll(s.project, clip.look))
     }
 
-    fun setAdjust(brightness: Float, contrast: Float, saturation: Float) {
-        val p = _state.value.project
-        commit(p.copy(look = p.look.copy(brightness = brightness, contrast = contrast, saturation = saturation)))
+    private fun updateSelectedLook(transform: (Look) -> Look) {
+        val s = _state.value
+        val clip = s.project.clips.firstOrNull { it.id == s.selectedClipId } ?: return
+        commit(TimelineOps.setLook(s.project, clip.id, transform(clip.look)))
     }
 
-    fun resetLook() {
-        val p = _state.value.project
-        commit(p.copy(look = com.example.videoeditor.domain.model.Look()))
+    /** The preview shows the clip under the playhead, so bring the playhead to the clip being edited. */
+    private fun moveToSelectedClip() {
+        val s = _state.value
+        val id = s.selectedClipId ?: return
+        val clips = s.project.clips
+        val i = clips.indexOfFirst { it.id == id }
+        if (i < 0) return
+        val start = clips.take(i).sumOf { it.outputDurationMs }
+        val end = start + clips[i].outputDurationMs
+        val pos = _position.value
+        if (pos < start || pos >= end) {
+            preview.seekToOutput(start)
+            _position.value = start
+        }
     }
 
     fun setAspect(aspect: AspectOption) = commit(_state.value.project.copy(aspect = aspect))

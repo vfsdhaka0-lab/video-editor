@@ -50,6 +50,7 @@ import com.example.videoeditor.domain.model.TextFont
 import com.example.videoeditor.domain.editing.TimelineOps
 import com.example.videoeditor.domain.model.AspectOption
 import com.example.videoeditor.domain.model.FilterPreset
+import com.example.videoeditor.domain.model.Look
 import com.example.videoeditor.domain.model.TextItem
 import com.example.videoeditor.ui.common.formatDuration
 import com.example.videoeditor.ui.common.formatSpeed
@@ -133,8 +134,8 @@ fun ToolPanel(state: EditorUiState, vm: EditorViewModel) {
                 val t = state.project.texts.firstOrNull { it.id == state.selectedTextId }
                 if (t != null) TextEditPanel(t, state.project.totalDurationMs, vm)
             }
-            EditorPanel.Filter -> FilterPanel(state.project.look.filter, vm)
-            EditorPanel.Adjust -> AdjustPanel(state, vm)
+            EditorPanel.Filter -> if (clip != null) FilterPanel(clip.look.filter, vm)
+            EditorPanel.Adjust -> if (clip != null) AdjustPanel(clip.id, clip.look, vm)
             EditorPanel.Ratio -> RatioPanel(state.project.aspect, vm)
             EditorPanel.None -> Unit
         }
@@ -410,6 +411,8 @@ private fun swatch(f: FilterPreset): List<Color> = when (f) {
 
 @Composable
 private fun FilterPanel(current: FilterPreset, vm: EditorViewModel) {
+    Text("Applies to the selected clip", fontSize = 12.sp, color = Color(0xFFB5B5BC))
+    Spacer(Modifier.height(6.dp))
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         FilterPreset.entries.forEach { f ->
             Column(
@@ -431,20 +434,24 @@ private fun FilterPanel(current: FilterPreset, vm: EditorViewModel) {
             }
         }
     }
+    TextButton(onClick = vm::applyLookToAll) { Text("Apply to all clips") }
 }
 
 @Composable
-private fun AdjustPanel(state: EditorUiState, vm: EditorViewModel) {
-    val look = state.project.look
-    var brightness by remember(look.brightness) { mutableFloatStateOf(look.brightness) }
-    var contrast by remember(look.contrast) { mutableFloatStateOf(look.contrast) }
-    var saturation by remember(look.saturation) { mutableFloatStateOf(look.saturation) }
+private fun AdjustPanel(clipId: String, look: Look, vm: EditorViewModel) {
+    var brightness by remember(clipId, look.brightness) { mutableFloatStateOf(look.brightness) }
+    var contrast by remember(clipId, look.contrast) { mutableFloatStateOf(look.contrast) }
+    var saturation by remember(clipId, look.saturation) { mutableFloatStateOf(look.saturation) }
     val commit = { vm.setAdjust(brightness, contrast, saturation) }
 
+    Text("Applies to the selected clip", fontSize = 12.sp, color = Color(0xFFB5B5BC))
     AdjustRow("Brightness", brightness, { brightness = it }, commit)
     AdjustRow("Contrast", contrast, { contrast = it }, commit)
     AdjustRow("Saturation", saturation, { saturation = it }, commit)
-    TextButton(onClick = vm::resetLook) { Text("Reset") }
+    Row {
+        TextButton(onClick = vm::resetLook) { Text("Reset") }
+        TextButton(onClick = vm::applyLookToAll) { Text("Apply to all clips") }
+    }
 }
 
 @Composable

@@ -34,6 +34,7 @@ import coil.request.ImageRequest
 import coil.request.videoFrameMillis
 import com.example.videoeditor.domain.model.Clip
 import com.example.videoeditor.domain.model.EditProject
+import com.example.videoeditor.domain.model.Look
 import com.example.videoeditor.ui.common.formatDuration
 import com.example.videoeditor.ui.common.formatSpeed
 import kotlin.math.ceil
@@ -309,6 +310,7 @@ private fun ClipStrip(
                 append(formatDuration(clip.outputDurationMs))
                 if (clip.speed != 1f) append(" · ").append(formatSpeed(clip.speed))
                 if (clip.volume == 0f) append(" · muted")
+                if (clip.look != Look()) append(" · FX")
             }
             Text(
                 label,

@@ -15,6 +15,7 @@ data class Clip(
     val trimEndMs: Long,
     val speed: Float = 1f,
     val volume: Float = 1f,
+    val look: Look = Look(),
 ) {
     /** How long the clip lasts in the final video (trimmed length divided by speed). */
     val outputDurationMs: Long get() = ((trimEndMs - trimStartMs) / speed).toLong()
@@ -65,7 +66,7 @@ enum class FilterPreset(val label: String) {
     None("None"), Bw("B&W"), Noir("Noir"), Warm("Warm"), Cool("Cool"), Vivid("Vivid"), Fade("Fade"),
 }
 
-/** Colour look applied to the whole video. Adjustments are -1..1. */
+/** Colour look of one clip. Adjustments are -1..1. */
 data class Look(
     val filter: FilterPreset = FilterPreset.None,
     val brightness: Float = 0f,
@@ -86,7 +87,6 @@ data class EditProject(
     val texts: List<TextItem> = emptyList(),
     val music: MusicTrack? = null,
     val musicVolume: Float = 1f,
-    val look: Look = Look(),
     val aspect: AspectOption = AspectOption.Original,
 ) {
     val totalDurationMs: Long get() = clips.sumOf { it.outputDurationMs }

@@ -26,14 +26,6 @@ internal object ProjectJson {
             put("updatedAt", saved.updatedAt)
             put("aspect", p.aspect.name)
             put("musicVolume", p.musicVolume.toDouble())
-            put(
-                "look",
-                JSONObject()
-                    .put("filter", p.look.filter.name)
-                    .put("brightness", p.look.brightness.toDouble())
-                    .put("contrast", p.look.contrast.toDouble())
-                    .put("saturation", p.look.saturation.toDouble())
-            )
             p.music?.let { put("music", JSONObject().put("uri", it.uri).put("name", it.name)) }
             put("clips", JSONArray().also { arr ->
                 p.clips.forEach { c ->
@@ -44,6 +36,7 @@ internal object ProjectJson {
                             .put("width", c.width).put("height", c.height)
                             .put("trimStartMs", c.trimStartMs).put("trimEndMs", c.trimEndMs)
                             .put("speed", c.speed.toDouble()).put("volume", c.volume.toDouble())
+                            .put("look", lookJson(c.look))
                     )
                 }
             })
@@ -70,7 +63,8 @@ internal object ProjectJson {
 
     fun decode(text: String): SavedProject {
         val o = JSONObject(text)
-        val look = o.optJSONObject("look")
+        // Older files stored one look for the whole project; clips without their own look inherit it.
+        val legacyLook = lookFrom(o.optJSONObject("look"), Look())
         val music = o.optJSONObject("music")
         val clips = o.optJSONArray("clips") ?: JSONArray()
         val texts = o.optJSONArray("texts") ?: JSONArray()
@@ -89,6 +83,7 @@ internal object ProjectJson {
                     trimEndMs = c.optLong("trimEndMs"),
                     speed = c.optDouble("speed", 1.0).toFloat(),
                     volume = c.optDouble("volume", 1.0).toFloat(),
+                    look = lookFrom(c.optJSONObject("look"), legacyLook),
                 )
             },
             texts = (0 until texts.length()).map { i ->
@@ -116,12 +111,6 @@ internal object ProjectJson {
             },
             music = music?.let { MusicTrack(it.getString("uri"), it.optString("name", "Audio track")) },
             musicVolume = o.optDouble("musicVolume", 1.0).toFloat(),
-            look = Look(
-                filter = enumOf(look?.optString("filter"), FilterPreset.None),
-                brightness = (look?.optDouble("brightness", 0.0) ?: 0.0).toFloat(),
-                contrast = (look?.optDouble("contrast", 0.0) ?: 0.0).toFloat(),
-                saturation = (look?.optDouble("saturation", 0.0) ?: 0.0).toFloat(),
-            ),
             aspect = enumOf(o.optString("aspect"), AspectOption.Original),
         )
         return SavedProject(
@@ -131,6 +120,20 @@ internal object ProjectJson {
             project = project,
         )
     }
+
+    private fun lookJson(l: Look): JSONObject = JSONObject()
+        .put("filter", l.filter.name)
+        .put("brightness", l.brightness.toDouble())
+        .put("contrast", l.contrast.toDouble())
+        .put("saturation", l.saturation.toDouble())
+
+    private fun lookFrom(o: JSONObject?, default: Look): Look =
+        if (o == null) default else Look(
+            filter = enumOf(o.optString("filter"), FilterPreset.None),
+            brightness = o.optDouble("brightness", 0.0).toFloat(),
+            contrast = o.optDouble("contrast", 0.0).toFloat(),
+            saturation = o.optDouble("saturation", 0.0).toFloat(),
+        )
 
     private inline fun <reified T : Enum<T>> enumOf(name: String?, default: T): T =
         enumValues<T>().firstOrNull { it.name == name } ?: default
