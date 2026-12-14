@@ -455,6 +455,8 @@ class EditorViewModel(
         val s = _state.value
         if (s.project.clips.isEmpty()) return
         exportJob?.cancel()
+        val resumeAt = _position.value
+        preview.releaseForExport()
         exportJob = viewModelScope.launch {
             _state.update { it.copy(export = ExportState.Running(0f)) }
             var output: File? = null
@@ -482,6 +484,9 @@ class EditorViewModel(
                 throw e
             } catch (e: Exception) {
                 _state.update { it.copy(export = ExportState.Failed(e.message ?: "Export failed")) }
+            } finally {
+                // Runs on success, failure and cancel: bring the preview back.
+                preview.restoreAfterExport(resumeAt)
             }
         }
     }
