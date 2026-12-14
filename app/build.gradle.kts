@@ -12,8 +12,20 @@ android {
         applicationId = "com.example.videoeditor"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
+        // Each GitHub build gets a higher number, so a new APK always counts as an update.
+        versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
         versionName = "0.1.0"
+    }
+
+    // One fixed signing key for every build. Without it, each GitHub build is signed with a new
+    // random key and Android refuses to install it over the old app ("App not installed").
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
     }
 
     buildTypes {
