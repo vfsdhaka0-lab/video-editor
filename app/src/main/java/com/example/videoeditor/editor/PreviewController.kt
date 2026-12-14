@@ -134,7 +134,29 @@ class PreviewController(context: Context) {
         return before + within
     }
 
+    private var released = false
+
+    /**
+     * Phones only have a few hardware video decoders. The preview player keeps one even while
+     * paused, which can leave too few for the export ("Decoder init failed"), so free them first.
+     */
+    fun releaseForExport() {
+        if (released) return
+        player.pause()
+        player.stop()
+        player.clearMediaItems()
+        musicPlayer?.stop()
+    }
+
+    /** Rebuilds the preview after an export finished, failed or was cancelled. */
+    fun restoreAfterExport(positionMs: Long) {
+        if (released) return
+        setClips(clips, positionMs)
+        musicPlayer?.prepare()
+    }
+
     fun release() {
+        released = true
         musicPlayer?.release()
         player.release()
     }
