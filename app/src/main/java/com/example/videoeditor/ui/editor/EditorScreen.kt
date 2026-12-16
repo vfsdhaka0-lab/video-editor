@@ -2,9 +2,14 @@
 
 package com.example.videoeditor.ui.editor
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.os.Build
 import android.view.LayoutInflater
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -27,20 +32,23 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -50,18 +58,22 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.PlayerView
 import com.example.videoeditor.R
 import com.example.videoeditor.domain.editing.TextAnimations
+import com.example.videoeditor.domain.editing.TimelineOps
+import com.example.videoeditor.domain.editing.Transitions
+import com.example.videoeditor.domain.model.Clip
 import com.example.videoeditor.domain.model.ExportResolution
 import com.example.videoeditor.domain.model.ExportState
-import com.example.videoeditor.domain.model.Look
+import com.example.videoeditor.domain.model.StickerItem
 import com.example.videoeditor.domain.model.TextAnim
+import com.example.videoeditor.domain.model.TextItem
+import com.example.videoeditor.editor.StickerBitmapRenderer
 import com.example.videoeditor.editor.TextBitmapRenderer
-import com.example.videoeditor.domain.editing.TimelineOps
+import com.example.videoeditor.ui.common.formatDuration
 import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
-import com.example.videoeditor.domain.model.TextItem
-import com.example.videoeditor.ui.common.formatDuration
 
 @Composable
 fun EditorScreen(
@@ -69,6 +81,7 @@ fun EditorScreen(
     onAddClips: () -> Unit,
     viewModel: EditorViewModel = viewModel(factory = EditorViewModel.Factory),
 ) {
+    val context = LocalContext.current
     val state by viewModel.state.collectAsStateWithLifecycle()
     val positionState = viewModel.position.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
@@ -78,6 +91,18 @@ fun EditorScreen(
     val leave = {
         viewModel.saveNow()
         onBack()
+    }
+
+    // Export keeps running in the background; the notification needs permission on Android 13+.
+    val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        viewModel.startExport()
+    }
+    val startExport = {
+        val needsPermission = Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        if (needsPermission) notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        else viewModel.startExport()
     }
 
     LaunchedEffect(Unit) { viewModel.open() }
@@ -107,10 +132,10 @@ fun EditorScreen(
         }
     }
 
-    // Keep the screen awake while exporting so the process is not suspended mid-export.
+    // Keep the screen awake while the export dialog is showing progress.
     val exporting = state.export is ExportState.Running || state.export is ExportState.Saving
-    DisposableEffect(exporting) {
-        view.keepScreenOn = exporting
+    DisposableEffect(exporting && state.showExportDialog) {
+        view.keepScreenOn = exporting && state.showExportDialog
         onDispose { view.keepScreenOn = false }
     }
 
@@ -125,9 +150,15 @@ fun EditorScreen(
             CircularProgressIndicator(Modifier.align(Alignment.Center))
         } else {
             Column(Modifier.fillMaxSize()) {
+                val exportPercent = when (val e = state.export) {
+                    is ExportState.Running -> (e.progress * 100).toInt()
+                    ExportState.Saving -> 100
+                    else -> null
+                }
                 TopBar(
                     resolutionLabel = state.resolution.label,
                     canExport = state.project.clips.isNotEmpty(),
+                    exportPercent = if (state.showExportDialog) null else exportPercent,
                     onClose = leave,
                     onSave = { viewModel.saveNow(manual = true) },
                     onToggleResolution = {
@@ -143,24 +174,27 @@ fun EditorScreen(
                         state.project.texts.filter { p >= it.startMs && p < it.endMs }
                     }
                 }
-                // The preview shows the colour look of the clip under the playhead.
-                val currentLook by remember(state.project.clips) {
+                val visibleStickers by remember(state.project.stickers) {
                     derivedStateOf {
-                        val clips = state.project.clips
-                        val i = TimelineOps.locate(clips, positionState.value)?.first ?: clips.lastIndex
-                        clips.getOrNull(i)?.look ?: Look()
+                        val p = positionState.value
+                        state.project.stickers.filter { p >= it.startMs && p < it.endMs }
                     }
                 }
                 PreviewArea(
                     player = viewModel.player,
                     ratio = state.project.frameRatio(),
-                    look = currentLook,
+                    clips = state.project.clips,
+                    position = positionState,
                     allTexts = state.project.texts,
                     visibleTexts = visibleTexts,
                     selectedTextId = state.selectedTextId,
-                    position = positionState,
+                    allStickers = state.project.stickers,
+                    visibleStickers = visibleStickers,
+                    selectedStickerId = state.selectedStickerId,
                     onTextPress = viewModel::beginTextDrag,
                     onTextTransform = viewModel::transformText,
+                    onStickerPress = viewModel::beginStickerDrag,
+                    onStickerTransform = viewModel::transformSticker,
                     modifier = Modifier.weight(1f),
                 )
 
@@ -179,6 +213,7 @@ fun EditorScreen(
                     project = state.project,
                     selectedClipId = state.selectedClipId,
                     selectedTextId = state.selectedTextId,
+                    selectedStickerId = state.selectedStickerId,
                     musicSelected = state.panel == EditorPanel.Audio,
                     position = positionState,
                     dpPerSecond = dpPerSecond,
@@ -188,10 +223,12 @@ fun EditorScreen(
                     onScrubEnd = viewModel::scrubEnd,
                     onSelectClip = viewModel::selectClip,
                     onSelectText = viewModel::selectText,
+                    onSelectSticker = viewModel::selectSticker,
+                    onOpenTransition = viewModel::openTransitionFor,
                     onSelectAudio = { viewModel.openPanel(EditorPanel.Audio) },
                     onTrim = viewModel::setTrim,
                     onAddClips = onAddClips,
-                    modifier = Modifier.height(150.dp),
+                    modifier = Modifier.height(176.dp),
                 )
 
                 if (state.panel == EditorPanel.None) {
@@ -209,8 +246,9 @@ fun EditorScreen(
             export = state.export,
             resolution = state.resolution,
             onResolution = viewModel::setResolution,
-            onStart = viewModel::startExport,
+            onStart = startExport,
             onCancel = viewModel::cancelExport,
+            onHide = viewModel::hideExportDialog,
             onClose = viewModel::closeExportDialog,
         )
     }
@@ -220,6 +258,7 @@ fun EditorScreen(
 private fun TopBar(
     resolutionLabel: String,
     canExport: Boolean,
+    exportPercent: Int?,
     onClose: () -> Unit,
     onSave: () -> Unit,
     onToggleResolution: () -> Unit,
@@ -232,14 +271,22 @@ private fun TopBar(
         IconButton(onClick = onClose) { Icon(Icons.Filled.Close, contentDescription = "Close") }
         IconButton(onClick = onSave, enabled = canExport) { Icon(Icons.Filled.Save, contentDescription = "Save project") }
         Spacer(Modifier.weight(1f))
-        TextButton(onClick = onToggleResolution) { Text(resolutionLabel, color = Color(0xFFD0D0D5)) }
-        Spacer(Modifier.width(4.dp))
-        Button(
-            onClick = onExport,
-            enabled = canExport,
-            shape = RoundedCornerShape(50),
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 6.dp),
-        ) { Text("Export", fontWeight = FontWeight.SemiBold) }
+        if (exportPercent != null) {
+            // An export is running in the background: tap to see it.
+            FilledTonalButton(
+                onClick = onExport,
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+            ) { Text("Exporting $exportPercent%", fontSize = 12.sp) }
+        } else {
+            TextButton(onClick = onToggleResolution) { Text(resolutionLabel, color = Color(0xFFD0D0D5)) }
+            Spacer(Modifier.width(4.dp))
+            Button(
+                onClick = onExport,
+                enabled = canExport,
+                shape = RoundedCornerShape(50),
+                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 6.dp),
+            ) { Text("Export", fontWeight = FontWeight.SemiBold) }
+        }
     }
 }
 
@@ -249,17 +296,27 @@ private fun TextItem.renderKey() = copy(
     animIn = TextAnim.None, animOut = TextAnim.None,
 )
 
+private fun StickerItem.renderKey() = copy(startMs = 0L, endMs = 0L, x = 0f, y = 0f, rotation = 0f, opacity = 1f)
+
+/** Something on the preview that can be touched: a text or a sticker. */
+private data class PreviewTarget(val id: String, val sticker: Boolean)
+
 @Composable
 private fun PreviewArea(
     player: Player,
     ratio: Float,
-    look: Look,
+    clips: List<Clip>,
+    position: State<Long>,
     allTexts: List<TextItem>,
     visibleTexts: List<TextItem>,
     selectedTextId: String?,
-    position: State<Long>,
+    allStickers: List<StickerItem>,
+    visibleStickers: List<StickerItem>,
+    selectedStickerId: String?,
     onTextPress: (String) -> Unit,
     onTextTransform: (String, Float, Float, Float, Float) -> Unit,
+    onStickerPress: (String) -> Unit,
+    onStickerTransform: (String, Float, Float, Float, Float) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -272,81 +329,186 @@ private fun PreviewArea(
         ) {
             val frameW = constraints.maxWidth.coerceAtLeast(1)
             val frameH = constraints.maxHeight.coerceAtLeast(1)
-            AndroidView(
-                factory = { ctx ->
-                    (LayoutInflater.from(ctx).inflate(R.layout.preview_player, null, false) as PlayerView).apply {
-                        // No black flash when the playlist is rebuilt after an edit.
-                        setKeepContentOnPlayerReset(true)
-                        setShutterBackgroundColor(android.graphics.Color.TRANSPARENT)
-                        this.player = player
-                    }
-                },
-                update = { applyLook(it, look) },
-                modifier = Modifier.fillMaxSize(),
-            )
+            val density = LocalDensity.current
 
-            // Text is drawn from the very same renderer the export uses, so what you see is what you get.
-            // Bitmaps are only rebuilt when a text's look changes, never while it is dragged or animated.
-            val cache = remember { HashMap<String, Pair<Any, Bitmap>>() }
-            val bitmaps: Map<String, Bitmap> = remember(allTexts.map { it.renderKey() }, frameW, frameH) {
+            // The clip under the playhead decides rotation, crop and colour. It only changes when the
+            // playhead crosses into another clip, so this does not recompose every frame.
+            val currentClip by remember(clips) {
+                derivedStateOf {
+                    val i = TimelineOps.locate(clips, position.value)?.first ?: clips.lastIndex
+                    clips.getOrNull(i)
+                }
+            }
+            val clip = currentClip
+            val rotation = clip?.rotation ?: 0
+            val mirror = clip?.mirror ?: false
+            val zoom = (clip?.zoom ?: 1f).coerceAtLeast(1f)
+            val half = 1f / zoom
+            val cropX = (clip?.panX ?: 0f) * (1f - half)
+            val cropY = (clip?.panY ?: 0f) * (1f - half)
+            val rotated = rotation % 180 != 0
+
+            // Size the video so that, after rotating it, it fits the frame exactly like the export does.
+            val shownW = if (rotated) clip?.height ?: 0 else clip?.width ?: 0
+            val shownH = if (rotated) clip?.width ?: 0 else clip?.height ?: 0
+            val boxW: Float
+            val boxH: Float
+            if (shownW > 0 && shownH > 0) {
+                val fit = min(frameW.toFloat() / shownW, frameH.toFloat() / shownH)
+                boxW = shownW * fit
+                boxH = shownH * fit
+            } else {
+                boxW = frameW.toFloat()
+                boxH = frameH.toFloat()
+            }
+            val preW = if (rotated) boxH else boxW
+            val preH = if (rotated) boxW else boxH
+
+            Box(
+                Modifier
+                    .align(Alignment.Center)
+                    .requiredSize(with(density) { preW.coerceAtLeast(1f).toDp() }, with(density) { preH.coerceAtLeast(1f).toDp() })
+                    .graphicsLayer {
+                        // Read in the draw phase: transitions follow the playhead without recomposing.
+                        val ts = Transitions.stateAt(clips, position.value)
+                        rotationZ = rotation.toFloat()
+                        scaleX = (if (mirror) -1f else 1f) * ts.scale
+                        scaleY = ts.scale
+                        translationX = ts.offsetX * frameW
+                        alpha = ts.alpha
+                    }
+            ) {
+                Box(Modifier.fillMaxSize().clipToBounds()) {
+                    AndroidView(
+                        factory = { ctx ->
+                            (LayoutInflater.from(ctx).inflate(R.layout.preview_player, null, false) as PlayerView).apply {
+                                // No black flash when the playlist is rebuilt after an edit.
+                                setKeepContentOnPlayerReset(true)
+                                setShutterBackgroundColor(android.graphics.Color.TRANSPARENT)
+                                this.player = player
+                            }
+                        },
+                        update = { applyLook(it, clip?.look ?: com.example.videoeditor.domain.model.Look()) },
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .graphicsLayer {
+                                // Zoom into the chosen window (crop happens before mirror and rotation).
+                                scaleX = zoom
+                                scaleY = zoom
+                                translationX = -cropX * (preW / 2f) * zoom
+                                translationY = cropY * (preH / 2f) * zoom
+                            },
+                    )
+                }
+            }
+
+            // Stickers and text are drawn from the very same renderers the export uses, so what you
+            // see is what you get. Bitmaps are only rebuilt when the look changes, not while dragging.
+            val textCache = remember { HashMap<String, Pair<Any, Bitmap>>() }
+            val textBitmaps: Map<String, Bitmap> = remember(allTexts.map { it.renderKey() }, frameW, frameH) {
                 val out = HashMap<String, Bitmap>()
                 allTexts.filter { it.text.isNotBlank() }.forEach { t ->
                     val key: Any = Triple(t.renderKey(), frameW, frameH)
-                    val cached = cache[t.id]
-                    val bmp = if (cached != null && cached.first == key) cached.second
-                    else TextBitmapRenderer.renderTight(t, frameW, frameH).also { cache[t.id] = key to it }
-                    out[t.id] = bmp
+                    val cached = textCache[t.id]
+                    out[t.id] = if (cached != null && cached.first == key) cached.second
+                    else TextBitmapRenderer.renderTight(t, frameW, frameH).also { textCache[t.id] = key to it }
                 }
-                cache.keys.retainAll(out.keys)
+                textCache.keys.retainAll(out.keys)
+                out
+            }
+            val stickerCache = remember { HashMap<String, Pair<Any, Bitmap>>() }
+            val stickerBitmaps: Map<String, Bitmap> = remember(allStickers.map { it.renderKey() }, frameW) {
+                val out = HashMap<String, Bitmap>()
+                allStickers.forEach { st ->
+                    val key: Any = Pair(st.renderKey(), frameW)
+                    val cached = stickerCache[st.id]
+                    out[st.id] = if (cached != null && cached.first == key) cached.second
+                    else StickerBitmapRenderer.renderTight(st, frameW).also { stickerCache[st.id] = key to it }
+                }
+                stickerCache.keys.retainAll(out.keys)
                 out
             }
 
+            visibleStickers.forEach { st ->
+                val bmp = stickerBitmaps[st.id]
+                if (bmp != null) {
+                    key(st.id) {
+                        StickerOverlayLayer(
+                            bmp, st.x, st.y, st.rotation, st.id == selectedStickerId, frameW.toFloat(), frameH.toFloat(),
+                        ) { st.opacity }
+                    }
+                }
+            }
             visibleTexts.forEach { t ->
-                val bmp = bitmaps[t.id]
+                val bmp = textBitmaps[t.id]
                 if (bmp != null) {
                     key(t.id) {
-                        PreviewTextLayer(t, bmp, t.id == selectedTextId, frameW.toFloat(), frameH.toFloat(), position)
+                        OverlayLayer(
+                            bmp, t.x, t.y, t.rotation, t.id == selectedTextId, frameW.toFloat(), frameH.toFloat(),
+                            animated = { TextAnimations.evaluate(t, position.value) },
+                        )
                     }
                 }
             }
 
-            // Touch layer: tap a text to select it; drag, pinch and twist to move, resize and rotate it.
-            val visibleState = rememberUpdatedState(visibleTexts)
-            val bitmapsState = rememberUpdatedState(bitmaps)
-            val selectedState = rememberUpdatedState(selectedTextId)
-            val pressState = rememberUpdatedState(onTextPress)
-            val transformState = rememberUpdatedState(onTextTransform)
+            // Touch layer: tap a text or sticker to select it; drag, pinch and twist to move, resize and rotate.
+            val visibleTextsState = rememberUpdatedState(visibleTexts)
+            val visibleStickersState = rememberUpdatedState(visibleStickers)
+            val textBitmapsState = rememberUpdatedState(textBitmaps)
+            val stickerBitmapsState = rememberUpdatedState(stickerBitmaps)
+            val selectedTextState = rememberUpdatedState(selectedTextId)
+            val selectedStickerState = rememberUpdatedState(selectedStickerId)
+            val textPress = rememberUpdatedState(onTextPress)
+            val textTransform = rememberUpdatedState(onTextTransform)
+            val stickerPress = rememberUpdatedState(onStickerPress)
+            val stickerTransform = rememberUpdatedState(onStickerTransform)
             Box(
                 Modifier
                     .fillMaxSize()
                     .pointerInput(frameW, frameH) {
                         val slop = 16.dp.toPx()
-                        fun findHit(p: Offset): String? {
-                            for (t in visibleState.value.asReversed()) {
-                                val b = bitmapsState.value[t.id] ?: continue
-                                val dx = p.x - t.x * frameW
-                                val dy = p.y - t.y * frameH
-                                val rad = Math.toRadians(-t.rotation.toDouble())
-                                val rx = dx * cos(rad) - dy * sin(rad)
-                                val ry = dx * sin(rad) + dy * cos(rad)
-                                if (abs(rx) <= b.width / 2f + slop && abs(ry) <= b.height / 2f + slop) return t.id
+                        fun inside(p: Offset, x: Float, y: Float, rotationDeg: Float, bmp: Bitmap): Boolean {
+                            val dx = p.x - x * frameW
+                            val dy = p.y - y * frameH
+                            val rad = Math.toRadians(-rotationDeg.toDouble())
+                            val rx = dx * cos(rad) - dy * sin(rad)
+                            val ry = dx * sin(rad) + dy * cos(rad)
+                            return abs(rx) <= bmp.width / 2f + slop && abs(ry) <= bmp.height / 2f + slop
+                        }
+                        fun findHit(p: Offset): PreviewTarget? {
+                            for (t in visibleTextsState.value.asReversed()) {
+                                val b = textBitmapsState.value[t.id] ?: continue
+                                if (inside(p, t.x, t.y, t.rotation, b)) return PreviewTarget(t.id, false)
+                            }
+                            for (st in visibleStickersState.value.asReversed()) {
+                                val b = stickerBitmapsState.value[st.id] ?: continue
+                                if (inside(p, st.x, st.y, st.rotation, b)) return PreviewTarget(st.id, true)
                             }
                             return null
                         }
+                        fun selectedTarget(): PreviewTarget? =
+                            selectedStickerState.value?.let { PreviewTarget(it, true) }
+                                ?: selectedTextState.value?.let { PreviewTarget(it, false) }
+
                         awaitEachGesture {
                             val down = awaitFirstDown(requireUnconsumed = false)
                             val hit = findHit(down.position)
-                            if (hit != null) pressState.value(hit)
+                            if (hit != null) {
+                                if (hit.sticker) stickerPress.value(hit.id) else textPress.value(hit.id)
+                            }
                             do {
                                 val event = awaitPointerEvent()
-                                // A second finger can transform the selected text even if it started elsewhere.
-                                val target = hit ?: if (event.changes.size >= 2) selectedState.value else null
+                                // A second finger can transform the selected item even if it started elsewhere.
+                                val target = hit ?: if (event.changes.size >= 2) selectedTarget() else null
                                 if (target != null) {
-                                    val zoom = event.calculateZoom()
+                                    val zoomChange = event.calculateZoom()
                                     val pan = event.calculatePan()
-                                    val rotation = event.calculateRotation()
-                                    if (zoom != 1f || rotation != 0f || pan != Offset.Zero) {
-                                        transformState.value(target, pan.x / frameW, pan.y / frameH, zoom, rotation)
+                                    val rotationChange = event.calculateRotation()
+                                    if (zoomChange != 1f || rotationChange != 0f || pan != Offset.Zero) {
+                                        val dx = pan.x / frameW
+                                        val dy = pan.y / frameH
+                                        if (target.sticker) stickerTransform.value(target.id, dx, dy, zoomChange, rotationChange)
+                                        else textTransform.value(target.id, dx, dy, zoomChange, rotationChange)
                                         event.changes.forEach { if (it.positionChanged()) it.consume() }
                                     }
                                 }
@@ -358,34 +520,53 @@ private fun PreviewArea(
     }
 }
 
+/** One text or sticker bitmap placed on the preview frame. [animated] is read while drawing. */
 @Composable
-private fun BoxScope.PreviewTextLayer(
-    t: TextItem,
+private fun BoxScope.OverlayLayer(
     bmp: Bitmap,
+    x: Float,
+    y: Float,
+    rotationDeg: Float,
     selected: Boolean,
     frameW: Float,
     frameH: Float,
-    position: State<Long>,
+    animated: () -> com.example.videoeditor.domain.editing.TextAnimState,
 ) {
     val density = LocalDensity.current
     val image = remember(bmp) { bmp.asImageBitmap() }
     Box(
         Modifier
             .align(Alignment.TopStart)
-            .offset { IntOffset((t.x * frameW - bmp.width / 2f).roundToInt(), (t.y * frameH - bmp.height / 2f).roundToInt()) }
+            .offset { IntOffset((x * frameW - bmp.width / 2f).roundToInt(), (y * frameH - bmp.height / 2f).roundToInt()) }
             .requiredSize(with(density) { bmp.width.toDp() }, with(density) { bmp.height.toDp() })
             .graphicsLayer {
-                // Read in the draw phase: the animation follows the playhead without recomposing.
-                val a = TextAnimations.evaluate(t, position.value)
+                val a = animated()
                 alpha = a.alpha
                 scaleX = a.scale
                 scaleY = a.scale
                 translationY = a.offsetY * frameH
-                rotationZ = t.rotation
+                rotationZ = rotationDeg
             }
     ) {
         Image(bitmap = image, contentDescription = null, contentScale = ContentScale.FillBounds, modifier = Modifier.fillMaxSize())
         if (selected) Box(Modifier.fillMaxSize().border(1.dp, Color.White.copy(alpha = 0.9f)))
+    }
+}
+
+/** Stickers have no animation, only an opacity. */
+@Composable
+private fun BoxScope.StickerOverlayLayer(
+    bmp: Bitmap,
+    x: Float,
+    y: Float,
+    rotationDeg: Float,
+    selected: Boolean,
+    frameW: Float,
+    frameH: Float,
+    opacity: () -> Float,
+) {
+    OverlayLayer(bmp, x, y, rotationDeg, selected, frameW, frameH) {
+        com.example.videoeditor.domain.editing.TextAnimState(alpha = opacity(), scale = 1f, offsetY = 0f)
     }
 }
 

@@ -6,6 +6,12 @@ A video editor for Android built with Kotlin, Jetpack Compose and Media3.
 
 ## Highlights
 
+- Transitions between clips (fade, slide, zoom), rotate / mirror / crop and zoom per clip
+- Stickers: emoji and your own pictures, with size, opacity, rotation and a visible time range
+- Captions imported from a subtitle (.srt) file; every line becomes an editable text
+- Audio fade in / out for clips and for the music
+- Export keeps running in the background (foreground service) and notifies you when it is done
+
 - Home screen with saved projects (auto-saved while you edit, rename and delete from the home screen)
 - CapCut-style text: multi-line, fonts, bold / italic / underline, colour, background box, alignment, opacity,
   pinch / twist / drag on the preview, in and out animations (fade, pop, slide)
@@ -85,8 +91,9 @@ Download it from the run's **Artifacts** section on GitHub.
 
 ## Known limitations (v1)
 
-- Exports must run with the app in the foreground (the screen is kept on). A foreground service would be the next step.
-- No transitions between clips, keyframes, reverse or draft saving yet.
+- Exports continue in the background but stop if you force-stop the app.
+- Not included: reverse, video-in-video (picture-in-picture clips), keyframes, automatic speech-to-text captions.
+- Transitions dip through black (the clips do not overlap), so there is no true cross-dissolve yet.
 - Text size and position in the export are approximate; check a test export and tune `CompositionBuilder`.
 - Android 8-9 saves exports to the app's own Movies folder instead of the shared gallery.
 - Projects reference your original video files; if a file is deleted, its clip is dropped when the project opens.

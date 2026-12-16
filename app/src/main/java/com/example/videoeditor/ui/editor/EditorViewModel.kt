@@ -7,7 +7,9 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.media3.common.Player
 import com.example.videoeditor.VideoEditorApp
+import com.example.videoeditor.domain.editing.SrtParser
 import com.example.videoeditor.domain.editing.TimelineOps
+import com.example.videoeditor.domain.editing.Transitions
 import com.example.videoeditor.domain.model.AspectOption
 import com.example.videoeditor.domain.model.Clip
 import com.example.videoeditor.domain.model.EditProject
@@ -16,14 +18,15 @@ import com.example.videoeditor.domain.model.ExportState
 import com.example.videoeditor.domain.model.FilterPreset
 import com.example.videoeditor.domain.model.Look
 import com.example.videoeditor.domain.model.MusicTrack
+import com.example.videoeditor.domain.model.StickerItem
+import com.example.videoeditor.domain.model.StickerKind
 import com.example.videoeditor.domain.model.TextItem
+import com.example.videoeditor.domain.model.TransitionType
 import com.example.videoeditor.domain.model.VideoItem
-import com.example.videoeditor.domain.repository.ExportRepository
 import com.example.videoeditor.domain.repository.MediaRepository
 import com.example.videoeditor.domain.repository.ProjectRepository
 import com.example.videoeditor.domain.session.SelectionHolder
-import com.example.videoeditor.editor.ExportEvent
-import com.example.videoeditor.editor.ExportManager
+import com.example.videoeditor.editor.ExportCoordinator
 import com.example.videoeditor.editor.PreviewController
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -33,19 +36,19 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.UUID
 
-enum class EditorPanel { None, Speed, Volume, Audio, TextEdit, Filter, Adjust, Ratio }
+enum class EditorPanel { None, Speed, Volume, Audio, TextEdit, Filter, Adjust, Ratio, Transform, Transition, Stickers, Captions }
 
 data class EditorUiState(
     val isLoading: Boolean = false,
     val project: EditProject = EditProject(),
     val selectedClipId: String? = null,
     val selectedTextId: String? = null,
+    val selectedStickerId: String? = null,
     val panel: EditorPanel = EditorPanel.None,
     val isPlaying: Boolean = false,
     val canUndo: Boolean = false,
@@ -58,11 +61,10 @@ data class EditorUiState(
 
 class EditorViewModel(
     private val mediaRepository: MediaRepository,
-    private val exportRepository: ExportRepository,
     private val projects: ProjectRepository,
     private val selection: SelectionHolder,
     private val preview: PreviewController,
-    private val exporter: ExportManager,
+    private val exportCoordinator: ExportCoordinator,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(EditorUiState())
@@ -81,13 +83,29 @@ class EditorViewModel(
     private val redoStack = ArrayDeque<EditProject>()
     private var textEditDirty = false
     private var openedVersion = -1
-    private var exportJob: Job? = null
+    private var exporting = false
+    private var resumeAt = 0L
     private var saveJob: Job? = null
     private var projectId: String = UUID.randomUUID().toString()
     private var projectName: String = defaultName()
 
     init {
         preview.onPlayingChanged = { playing -> _state.update { it.copy(isPlaying = playing) } }
+        // The export belongs to the app, not this screen: just mirror its state, and give the
+        // preview its decoders back once it is over.
+        if (exportCoordinator.isBusy) preview.releaseForExport()
+        viewModelScope.launch {
+            exportCoordinator.state.collect { st ->
+                _state.update { it.copy(export = st) }
+                val busy = st is ExportState.Running || st is ExportState.Saving
+                if (busy) {
+                    exporting = true
+                } else if (exporting) {
+                    exporting = false
+                    preview.restoreAfterExport(resumeAt)
+                }
+            }
+        }
     }
 
     // ---- loading ------------------------------------------------------------------------
@@ -150,7 +168,7 @@ class EditorViewModel(
                 message = if (removed > 0) "$removed clip(s) removed: the video file is missing" else null,
             )
             _position.value = 0L
-            preview.setMusic(project.music, project.musicVolume)
+            preview.setMusic(project.music, project.musicVolume, project.musicFadeInMs, project.musicFadeOutMs)
             preview.setClips(project.clips, 0L)
         }
     }
@@ -199,6 +217,7 @@ class EditorViewModel(
     fun refreshPosition() {
         val p = preview.currentOutputPositionMs()
         if (p != _position.value) _position.value = p
+        preview.updateFades(p)
     }
 
     fun scrubStart() {
@@ -220,21 +239,42 @@ class EditorViewModel(
 
     // ---- selection and panels -----------------------------------------------------------
 
+    /** Panels that edit how the clip looks: the preview should be showing that clip. */
+    private fun showsSelectedClip(panel: EditorPanel) =
+        panel == EditorPanel.Filter || panel == EditorPanel.Adjust || panel == EditorPanel.Transform
+
     fun selectClip(id: String) {
         _state.update { it.copy(selectedClipId = id) }
-        val panel = _state.value.panel
-        if (panel == EditorPanel.Filter || panel == EditorPanel.Adjust) moveToSelectedClip()
+        if (showsSelectedClip(_state.value.panel)) moveToSelectedClip()
     }
 
     fun selectText(id: String) {
         textEditDirty = false
-        _state.update { it.copy(selectedTextId = id, panel = EditorPanel.TextEdit) }
+        _state.update { it.copy(selectedTextId = id, selectedStickerId = null, panel = EditorPanel.TextEdit) }
     }
 
     fun openPanel(panel: EditorPanel) {
         textEditDirty = false
         _state.update { it.copy(panel = panel) }
-        if (panel == EditorPanel.Filter || panel == EditorPanel.Adjust) moveToSelectedClip()
+        if (showsSelectedClip(panel)) moveToSelectedClip()
+    }
+
+    /** Opens the transition panel for the cut after [clipId], parked just before it so Play shows it. */
+    fun openTransitionFor(clipId: String) {
+        _state.update { it.copy(selectedClipId = clipId, panel = EditorPanel.Transition) }
+        showTransitionSpot()
+    }
+
+    private fun showTransitionSpot() {
+        val s = _state.value
+        val id = s.selectedClipId ?: return
+        val clips = s.project.clips
+        val i = clips.indexOfFirst { it.id == id }
+        if (i < 0) return
+        val end = clips.take(i + 1).sumOf { it.outputDurationMs }
+        val at = (end - Transitions.HALF_MS - 400L).coerceAtLeast(0L)
+        preview.seekToOutput(at)
+        _position.value = at
     }
 
     fun closePanel() = openPanel(EditorPanel.None)
@@ -328,18 +368,141 @@ class EditorViewModel(
         _state.update { it.copy(selectedTextId = copy.id, panel = EditorPanel.TextEdit) }
     }
 
+    // ---- transform, transition, audio fades ------------------------------------------------
+
+    private fun withSelectedClip(block: (EditProject, String) -> EditProject) {
+        val s = _state.value
+        val id = s.selectedClipId ?: return
+        commit(block(s.project, id))
+    }
+
+    fun rotateSelected() = withSelectedClip { p, id -> TimelineOps.rotate(p, id) }
+
+    fun toggleMirrorSelected() = withSelectedClip { p, id -> TimelineOps.toggleMirror(p, id) }
+
+    fun setCrop(zoom: Float, panX: Float, panY: Float) =
+        withSelectedClip { p, id -> TimelineOps.setCrop(p, id, zoom, panX, panY) }
+
+    fun resetTransform() = withSelectedClip { p, id -> TimelineOps.resetTransform(p, id) }
+
+    fun setTransition(type: TransitionType) {
+        withSelectedClip { p, id -> TimelineOps.setTransition(p, id, type) }
+        showTransitionSpot()
+    }
+
+    /** Volume and fades are one edit so a single undo reverts them together. */
+    fun setClipAudio(clipId: String, volume: Float, fadeInMs: Long, fadeOutMs: Long) {
+        val p = _state.value.project
+        commit(TimelineOps.setClipFades(TimelineOps.setVolume(p, clipId, volume), clipId, fadeInMs, fadeOutMs))
+    }
+
+    // ---- stickers -----------------------------------------------------------------------
+
+    fun addEmoji(emoji: String) = addSticker(StickerKind.Emoji, emoji)
+
+    fun addImageSticker(uri: String) {
+        viewModelScope.launch {
+            val file = mediaRepository.importSticker(uri) // IO
+            if (file == null) post("Could not load that image") else addSticker(StickerKind.Image, file)
+        }
+    }
+
+    private fun addSticker(kind: StickerKind, content: String) {
+        val p = _state.value.project
+        val total = p.totalDurationMs
+        if (total <= 0L) return
+        val end = minOf(_position.value + 3000L, total)
+        val start = maxOf(0L, minOf(_position.value, end - 1000L))
+        val item = StickerItem(UUID.randomUUID().toString(), kind, content, start, end)
+        commit(p.copy(stickers = p.stickers + item))
+        textEditDirty = true
+        _state.update { it.copy(selectedStickerId = item.id, selectedTextId = null, panel = EditorPanel.Stickers) }
+    }
+
+    fun selectSticker(id: String) {
+        textEditDirty = false
+        _state.update { it.copy(selectedStickerId = id, selectedTextId = null, panel = EditorPanel.Stickers) }
+    }
+
+    fun beginStickerDrag(id: String) = selectSticker(id)
+
+    fun editSticker(id: String, transform: (StickerItem) -> StickerItem) {
+        val p = _state.value.project
+        commit(p.copy(stickers = p.stickers.map { if (it.id == id) transform(it) else it }), history = !textEditDirty)
+        textEditDirty = true
+    }
+
+    fun deleteSticker(id: String) {
+        val p = _state.value.project
+        commit(p.copy(stickers = p.stickers.filterNot { it.id == id }))
+        textEditDirty = false
+    }
+
+    fun transformSticker(id: String, dxFraction: Float, dyFraction: Float, zoom: Float, rotationDeg: Float) =
+        editSticker(id) {
+            it.copy(
+                x = (it.x + dxFraction).coerceIn(0.02f, 0.98f),
+                y = (it.y + dyFraction).coerceIn(0.02f, 0.98f),
+                scale = (it.scale * zoom).coerceIn(0.2f, 5f),
+                rotation = (it.rotation + rotationDeg) % 360f,
+            )
+        }
+
+    // ---- captions (imported subtitle files) -----------------------------------------------
+
+    fun importCaptions(uri: String) {
+        viewModelScope.launch {
+            val text = mediaRepository.readText(uri) // IO
+            val cues = SrtParser.parse(text)
+            if (cues.isEmpty()) {
+                post("No subtitles found in that file")
+                return@launch
+            }
+            val p = _state.value.project
+            val total = p.totalDurationMs
+            val items = cues.filter { it.startMs < total }.map { cue ->
+                TextItem(
+                    id = UUID.randomUUID().toString(),
+                    text = cue.text,
+                    startMs = cue.startMs,
+                    endMs = cue.endMs.coerceAtMost(total),
+                    y = 0.86f,
+                    sizeScale = 0.8f,
+                    backgroundArgb = 0xCC000000.toInt(),
+                    isCaption = true,
+                )
+            }
+            if (items.isEmpty()) {
+                post("The subtitles start after the end of the video")
+                return@launch
+            }
+            // A new import replaces the previous captions.
+            commit(p.copy(texts = p.texts.filterNot { it.isCaption } + items))
+            post("Added ${items.size} captions")
+        }
+    }
+
+    fun removeCaptions() {
+        val p = _state.value.project
+        commit(p.copy(texts = p.texts.filterNot { it.isCaption }))
+    }
+
     // ---- music --------------------------------------------------------------------------
 
     fun setMusic(uri: String) {
         viewModelScope.launch {
-            val track = MusicTrack(uri, mediaRepository.displayName(uri)) // IO
-            commit(_state.value.project.copy(music = track))
+            val name = mediaRepository.displayName(uri) // IO
+            val duration = mediaRepository.audioDuration(uri) // IO
+            commit(_state.value.project.copy(music = MusicTrack(uri, name, duration)))
         }
     }
 
     fun removeMusic() = commit(_state.value.project.copy(music = null))
 
     fun setMusicVolume(volume: Float) = commit(_state.value.project.copy(musicVolume = volume.coerceIn(0f, 1f)))
+
+    fun setMusicFades(fadeInMs: Long, fadeOutMs: Long) =
+        commit(_state.value.project.copy(musicFadeInMs = fadeInMs.coerceAtLeast(0L), musicFadeOutMs = fadeOutMs.coerceAtLeast(0L)))
 
     // ---- look and canvas ----------------------------------------------------------------
 
@@ -413,10 +576,12 @@ class EditorViewModel(
         _state.update { s ->
             val clipId = s.selectedClipId?.takeIf { id -> p.clips.any { it.id == id } } ?: p.clips.firstOrNull()?.id
             val textId = s.selectedTextId?.takeIf { id -> p.texts.any { it.id == id } }
+            val stickerId = s.selectedStickerId?.takeIf { id -> p.stickers.any { it.id == id } }
             s.copy(
                 project = p,
                 selectedClipId = clipId,
                 selectedTextId = textId,
+                selectedStickerId = stickerId,
                 panel = if (s.panel == EditorPanel.TextEdit && textId == null) EditorPanel.None else s.panel,
                 canUndo = undoStack.isNotEmpty(),
                 canRedo = redoStack.isNotEmpty(),
@@ -430,7 +595,12 @@ class EditorViewModel(
             preview.updateClips(p.clips)
             _position.value = preview.currentOutputPositionMs().coerceIn(0L, p.totalDurationMs)
         }
-        if (old.music != p.music || old.musicVolume != p.musicVolume) preview.setMusic(p.music, p.musicVolume)
+        if (old.music != p.music || old.musicVolume != p.musicVolume ||
+            old.musicFadeInMs != p.musicFadeInMs || old.musicFadeOutMs != p.musicFadeOutMs
+        ) {
+            preview.setMusic(p.music, p.musicVolume, p.musicFadeInMs, p.musicFadeOutMs)
+        }
+        preview.updateFades(_position.value)
         scheduleAutosave()
     }
 
@@ -444,57 +614,29 @@ class EditorViewModel(
 
     fun openExportDialog() {
         preview.pause()
-        _state.update { it.copy(showExportDialog = true, export = ExportState.Idle) }
+        if (!exportCoordinator.isBusy) exportCoordinator.reset()
+        _state.update { it.copy(showExportDialog = true) }
     }
 
-    fun closeExportDialog() = _state.update { it.copy(showExportDialog = false, export = ExportState.Idle) }
+    /** Hides the dialog; a running export keeps going in the background. */
+    fun hideExportDialog() = _state.update { it.copy(showExportDialog = false) }
+
+    fun closeExportDialog() {
+        exportCoordinator.reset()
+        _state.update { it.copy(showExportDialog = false) }
+    }
 
     fun setResolution(r: ExportResolution) = _state.update { it.copy(resolution = r) }
 
     fun startExport() {
         val s = _state.value
-        if (s.project.clips.isEmpty()) return
-        exportJob?.cancel()
-        val resumeAt = _position.value
+        if (s.project.clips.isEmpty() || exportCoordinator.isBusy) return
+        resumeAt = _position.value
         preview.releaseForExport()
-        exportJob = viewModelScope.launch {
-            _state.update { it.copy(export = ExportState.Running(0f)) }
-            var output: File? = null
-            var failed = false
-            try {
-                // Collected on the main thread (required by Transformer); encoding runs elsewhere.
-                exporter.export(s.project, s.resolution).collect { event ->
-                    when (event) {
-                        is ExportEvent.Progress ->
-                            _state.update { it.copy(export = ExportState.Running(event.fraction.coerceIn(0f, 1f))) }
-                        is ExportEvent.Finished -> output = event.file
-                        is ExportEvent.Error -> {
-                            failed = true
-                            _state.update { it.copy(export = ExportState.Failed(event.message)) }
-                        }
-                    }
-                }
-                val file = output
-                if (!failed && file != null) {
-                    _state.update { it.copy(export = ExportState.Saving) }
-                    val saved = exportRepository.saveToGallery(file.absolutePath) // IO
-                    _state.update { it.copy(export = ExportState.Done(saved.uri, saved.location)) }
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                _state.update { it.copy(export = ExportState.Failed(e.message ?: "Export failed")) }
-            } finally {
-                // Runs on success, failure and cancel: bring the preview back.
-                preview.restoreAfterExport(resumeAt)
-            }
-        }
+        exportCoordinator.start(s.project, s.resolution)
     }
 
-    fun cancelExport() {
-        exportJob?.cancel()
-        _state.update { it.copy(export = ExportState.Idle) }
-    }
+    fun cancelExport() = exportCoordinator.cancel()
 
     // ---- misc ---------------------------------------------------------------------------
 
@@ -514,11 +656,10 @@ class EditorViewModel(
                 val c = (this[APPLICATION_KEY] as VideoEditorApp).container
                 EditorViewModel(
                     c.mediaRepository,
-                    c.exportRepository,
                     c.projectRepository,
                     c.selection,
                     c.createPreviewController(),
-                    c.exportManager,
+                    c.exportCoordinator,
                 )
             }
         }

@@ -8,6 +8,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.SeekParameters
+import com.example.videoeditor.domain.editing.AudioFades
 import com.example.videoeditor.domain.model.Clip
 import com.example.videoeditor.domain.model.MusicTrack
 
@@ -27,6 +28,11 @@ class PreviewController(context: Context) {
     val player: ExoPlayer = ExoPlayer.Builder(appContext).build()
     private var musicPlayer: ExoPlayer? = null
     private var musicUri: String? = null
+    private var desiredMusic: MusicTrack? = null
+    private var musicVolume = 1f
+    private var musicFadeIn = 0L
+    private var musicFadeOut = 0L
+    private var suspended = false
     private var clips: List<Clip> = emptyList()
 
     var onPlayingChanged: ((Boolean) -> Unit)? = null
@@ -53,6 +59,7 @@ class PreviewController(context: Context) {
     /** Rebuilds the playlist (clips added, removed, reordered, trimmed or split). */
     fun setClips(newClips: List<Clip>, positionMs: Long) {
         clips = newClips
+        if (suspended) return // an export is running; the preview is rebuilt when it ends
         if (newClips.isEmpty()) {
             player.clearMediaItems()
             return
@@ -80,8 +87,16 @@ class PreviewController(context: Context) {
         applyClipProps()
     }
 
-    fun setMusic(music: MusicTrack?, volume: Float) {
-        val uri = music?.uri
+    fun setMusic(music: MusicTrack?, volume: Float, fadeInMs: Long = 0L, fadeOutMs: Long = 0L) {
+        desiredMusic = music
+        musicVolume = volume
+        musicFadeIn = fadeInMs
+        musicFadeOut = fadeOutMs
+        if (!suspended) applyMusic()
+    }
+
+    private fun applyMusic() {
+        val uri = desiredMusic?.uri
         if (uri != musicUri) {
             musicUri = uri
             musicPlayer?.release()
@@ -95,7 +110,25 @@ class PreviewController(context: Context) {
                 }
             }
         }
-        musicPlayer?.volume = volume
+        musicPlayer?.volume = musicVolume
+    }
+
+    /** Volume follows the clip's volume and the fade in / fade out at the playhead (clip and music). */
+    fun updateFades(outputMs: Long) {
+        if (suspended || clips.isEmpty()) return
+        var start = 0L
+        for ((i, c) in clips.withIndex()) {
+            val d = c.outputDurationMs
+            if (outputMs < start + d || i == clips.lastIndex) {
+                val local = (outputMs - start).coerceAtLeast(0L)
+                player.volume = (c.volume * AudioFades.factor(local, d, c.fadeInMs, c.fadeOutMs)).coerceIn(0f, 1f)
+                break
+            }
+            start += d
+        }
+        val total = clips.sumOf { it.outputDurationMs }
+        musicPlayer?.volume =
+            (musicVolume * AudioFades.factor(outputMs, total, musicFadeIn, musicFadeOut)).coerceIn(0f, 1f)
     }
 
     fun togglePlay() {
@@ -142,6 +175,7 @@ class PreviewController(context: Context) {
      */
     fun releaseForExport() {
         if (released) return
+        suspended = true
         player.pause()
         player.stop()
         player.clearMediaItems()
@@ -151,7 +185,9 @@ class PreviewController(context: Context) {
     /** Rebuilds the preview after an export finished, failed or was cancelled. */
     fun restoreAfterExport(positionMs: Long) {
         if (released) return
+        suspended = false
         setClips(clips, positionMs)
+        applyMusic()
         musicPlayer?.prepare()
     }
 

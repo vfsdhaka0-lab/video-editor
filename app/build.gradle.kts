@@ -19,12 +19,16 @@ android {
 
     // One fixed signing key for every build. Without it, each GitHub build is signed with a new
     // random key and Android refuses to install it over the old app ("App not installed").
-    signingConfigs {
-        getByName("debug") {
-            storeFile = file("debug.keystore")
-            storePassword = "android"
-            keyAlias = "androiddebugkey"
-            keyPassword = "android"
+    // The build still works if the file is missing (it then uses the default debug key).
+    val sharedKeystore = file("debug.keystore")
+    if (sharedKeystore.exists()) {
+        signingConfigs {
+            getByName("debug") {
+                storeFile = sharedKeystore
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
+            }
         }
     }
 

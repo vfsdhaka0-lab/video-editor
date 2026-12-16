@@ -3,10 +3,12 @@ package com.example.videoeditor.ui.editor
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -35,6 +37,8 @@ import coil.request.videoFrameMillis
 import com.example.videoeditor.domain.model.Clip
 import com.example.videoeditor.domain.model.EditProject
 import com.example.videoeditor.domain.model.Look
+import com.example.videoeditor.domain.model.StickerKind
+import com.example.videoeditor.domain.model.TransitionType
 import com.example.videoeditor.ui.common.formatDuration
 import com.example.videoeditor.ui.common.formatSpeed
 import kotlin.math.ceil
@@ -60,6 +64,7 @@ fun Timeline(
     project: EditProject,
     selectedClipId: String?,
     selectedTextId: String?,
+    selectedStickerId: String?,
     musicSelected: Boolean,
     position: State<Long>,
     dpPerSecond: Float,
@@ -69,6 +74,8 @@ fun Timeline(
     onScrubEnd: () -> Unit,
     onSelectClip: (String) -> Unit,
     onSelectText: (String) -> Unit,
+    onSelectSticker: (String) -> Unit,
+    onOpenTransition: (String) -> Unit,
     onSelectAudio: () -> Unit,
     onTrim: (String, Long, Long) -> Unit,
     onAddClips: () -> Unit,
@@ -160,6 +167,27 @@ fun Timeline(
                         contentAlignment = Alignment.Center,
                     ) { Icon(Icons.Filled.Add, contentDescription = "Add clips", tint = Color.Black) }
                 }
+                // Transition buttons on the cuts between clips
+                for (i in 0 until project.clips.size - 1) {
+                    key("cut-" + project.clips[i].id) {
+                        val cutMs = starts[i + 1]
+                        val type = project.clips[i].transition
+                        val cutSize = with(density) { 22.dp.toPx() }
+                        Box(Modifier.placedAt(cutSize) { wPx / 2f + (cutMs - position.value) * pxPerMs - cutSize / 2f }) {
+                            Box(
+                                Modifier
+                                    .align(Alignment.Center)
+                                    .size(22.dp)
+                                    .clip(CircleShape)
+                                    .background(if (type == TransitionType.None) Color.White else MaterialTheme.colorScheme.primary)
+                                    .clickable { onOpenTransition(project.clips[i].id) },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(if (type == TransitionType.None) "+" else "⇄", color = Color.Black, fontSize = 12.sp)
+                            }
+                        }
+                    }
+                }
             }
 
             Spacer(Modifier.height(6.dp))
@@ -186,6 +214,36 @@ fun Timeline(
                                 contentAlignment = Alignment.CenterStart,
                             ) {
                                 Text(t.text.lineSequence().firstOrNull().orEmpty(), color = Color.White, fontSize = 10.sp, maxLines = 1, modifier = Modifier.padding(horizontal = 4.dp))
+                            }
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(4.dp))
+
+            // Sticker track
+            Box(Modifier.fillMaxWidth().height(SmallTrackHeight)) {
+                project.stickers.forEach { st ->
+                    key(st.id) {
+                        val sel = st.id == selectedStickerId
+                        Box(
+                            Modifier.placedAt((st.endMs - st.startMs) * pxPerMs) {
+                                wPx / 2f + (st.startMs - position.value) * pxPerMs
+                            }
+                        ) {
+                            Box(
+                                Modifier
+                                    .fillMaxSize()
+                                    .padding(vertical = 1.dp)
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .background(Color(0xFF8A4B1F))
+                                    .then(if (sel) Modifier.border(1.5.dp, Color.White, RoundedCornerShape(4.dp)) else Modifier)
+                                    .clickable { onSelectSticker(st.id) },
+                                contentAlignment = Alignment.CenterStart,
+                            ) {
+                                val label = if (st.kind == StickerKind.Emoji) st.content else "Image"
+                                Text(label, color = Color.White, fontSize = 11.sp, maxLines = 1, modifier = Modifier.padding(horizontal = 4.dp))
                             }
                         }
                     }

@@ -11,6 +11,7 @@ import com.example.videoeditor.domain.repository.MediaRepository
 import com.example.videoeditor.domain.repository.ProjectRepository
 import com.example.videoeditor.domain.session.SelectionHolder
 import com.example.videoeditor.domain.usecase.GetDeviceVideosUseCase
+import com.example.videoeditor.editor.ExportCoordinator
 import com.example.videoeditor.editor.ExportManager
 import com.example.videoeditor.editor.PreviewController
 
@@ -26,6 +27,7 @@ class AppContainer(context: Context) {
     val projectRepository: ProjectRepository = ProjectRepositoryImpl(appContext)
     val selection = SelectionHolder()
     val exportManager = ExportManager(appContext)
+    val exportCoordinator = ExportCoordinator(appContext, exportManager, exportRepository)
 
     val getDeviceVideos = GetDeviceVideosUseCase(mediaRepository)
 

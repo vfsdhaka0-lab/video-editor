@@ -1,6 +1,8 @@
 package com.example.videoeditor.data.media
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -8,6 +10,8 @@ import com.example.videoeditor.domain.model.VideoItem
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.File
+import java.util.UUID
 
 /** Reads file metadata on a background dispatcher. */
 class MetadataReader(
@@ -53,5 +57,42 @@ class MetadataReader(
         } catch (e: Exception) {
             null
         } ?: "Audio track"
+    }
+
+    suspend fun audioDuration(uri: String): Long = withContext(dispatcher) {
+        val r = MediaMetadataRetriever()
+        try {
+            r.setDataSource(context, Uri.parse(uri))
+            r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+        } catch (e: Exception) {
+            0L
+        } finally {
+            r.release()
+        }
+    }
+
+    suspend fun readText(uri: String): String = withContext(dispatcher) {
+        context.contentResolver.openInputStream(Uri.parse(uri))?.use { input ->
+            input.readBytes().take(2_000_000).toByteArray().decodeToString()
+        } ?: ""
+    }
+
+    suspend fun importSticker(uri: String): String? = withContext(dispatcher) {
+        try {
+            val resolver = context.contentResolver
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            resolver.openInputStream(Uri.parse(uri))?.use { BitmapFactory.decodeStream(it, null, bounds) }
+            var sample = 1
+            while (bounds.outWidth / sample > 1600 || bounds.outHeight / sample > 1600) sample *= 2
+            val bitmap = resolver.openInputStream(Uri.parse(uri))?.use {
+                BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
+            } ?: return@withContext null
+            val dir = File(context.filesDir, "stickers").apply { mkdirs() }
+            val file = File(dir, "${UUID.randomUUID()}.png")
+            file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            Uri.fromFile(file).toString()
+        } catch (e: Exception) {
+            null
+        }
     }
 }

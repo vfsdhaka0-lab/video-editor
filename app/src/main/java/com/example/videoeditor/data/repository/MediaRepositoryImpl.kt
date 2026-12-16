@@ -16,5 +16,11 @@ class MediaRepositoryImpl(
 
     override suspend fun isAvailable(uri: String): Boolean = metadataReader.isAvailable(uri)
 
+    override suspend fun audioDuration(uri: String): Long = metadataReader.audioDuration(uri)
+
+    override suspend fun readText(uri: String): String = metadataReader.readText(uri)
+
+    override suspend fun importSticker(uri: String): String? = metadataReader.importSticker(uri)
+
     override suspend fun displayName(uri: String): String = metadataReader.displayName(uri)
 }

@@ -7,10 +7,13 @@ import com.example.videoeditor.domain.model.FilterPreset
 import com.example.videoeditor.domain.model.Look
 import com.example.videoeditor.domain.model.MusicTrack
 import com.example.videoeditor.domain.model.SavedProject
+import com.example.videoeditor.domain.model.StickerItem
+import com.example.videoeditor.domain.model.StickerKind
 import com.example.videoeditor.domain.model.TextAlignOption
 import com.example.videoeditor.domain.model.TextAnim
 import com.example.videoeditor.domain.model.TextFont
 import com.example.videoeditor.domain.model.TextItem
+import com.example.videoeditor.domain.model.TransitionType
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -20,13 +23,17 @@ internal object ProjectJson {
     fun encode(saved: SavedProject): String {
         val p = saved.project
         return JSONObject().apply {
-            put("version", 1)
+            put("version", 2)
             put("id", saved.id)
             put("name", saved.name)
             put("updatedAt", saved.updatedAt)
             put("aspect", p.aspect.name)
             put("musicVolume", p.musicVolume.toDouble())
-            p.music?.let { put("music", JSONObject().put("uri", it.uri).put("name", it.name)) }
+            put("musicFadeInMs", p.musicFadeInMs)
+            put("musicFadeOutMs", p.musicFadeOutMs)
+            p.music?.let {
+                put("music", JSONObject().put("uri", it.uri).put("name", it.name).put("durationMs", it.durationMs))
+            }
             put("clips", JSONArray().also { arr ->
                 p.clips.forEach { c ->
                     arr.put(
@@ -37,6 +44,11 @@ internal object ProjectJson {
                             .put("trimStartMs", c.trimStartMs).put("trimEndMs", c.trimEndMs)
                             .put("speed", c.speed.toDouble()).put("volume", c.volume.toDouble())
                             .put("look", lookJson(c.look))
+                            .put("rotation", c.rotation).put("mirror", c.mirror)
+                            .put("zoom", c.zoom.toDouble())
+                            .put("panX", c.panX.toDouble()).put("panY", c.panY.toDouble())
+                            .put("transition", c.transition.name)
+                            .put("fadeInMs", c.fadeInMs).put("fadeOutMs", c.fadeOutMs)
                     )
                 }
             })
@@ -55,6 +67,20 @@ internal object ProjectJson {
                             .put("opacity", t.opacity.toDouble())
                             .put("rotation", t.rotation.toDouble())
                             .put("animIn", t.animIn.name).put("animOut", t.animOut.name)
+                            .put("isCaption", t.isCaption)
+                    )
+                }
+            })
+            put("stickers", JSONArray().also { arr ->
+                p.stickers.forEach { s ->
+                    arr.put(
+                        JSONObject()
+                            .put("id", s.id).put("kind", s.kind.name).put("content", s.content)
+                            .put("startMs", s.startMs).put("endMs", s.endMs)
+                            .put("x", s.x.toDouble()).put("y", s.y.toDouble())
+                            .put("scale", s.scale.toDouble())
+                            .put("rotation", s.rotation.toDouble())
+                            .put("opacity", s.opacity.toDouble())
                     )
                 }
             })
@@ -63,11 +89,12 @@ internal object ProjectJson {
 
     fun decode(text: String): SavedProject {
         val o = JSONObject(text)
-        // Older files stored one look for the whole project; clips without their own look inherit it.
+        // Version 1 files stored one look for the whole project; clips without their own look inherit it.
         val legacyLook = lookFrom(o.optJSONObject("look"), Look())
         val music = o.optJSONObject("music")
         val clips = o.optJSONArray("clips") ?: JSONArray()
         val texts = o.optJSONArray("texts") ?: JSONArray()
+        val stickers = o.optJSONArray("stickers") ?: JSONArray()
 
         val project = EditProject(
             clips = (0 until clips.length()).map { i ->
@@ -84,6 +111,14 @@ internal object ProjectJson {
                     speed = c.optDouble("speed", 1.0).toFloat(),
                     volume = c.optDouble("volume", 1.0).toFloat(),
                     look = lookFrom(c.optJSONObject("look"), legacyLook),
+                    rotation = c.optInt("rotation", 0),
+                    mirror = c.optBoolean("mirror", false),
+                    zoom = c.optDouble("zoom", 1.0).toFloat(),
+                    panX = c.optDouble("panX", 0.0).toFloat(),
+                    panY = c.optDouble("panY", 0.0).toFloat(),
+                    transition = enumOf(c.optString("transition"), TransitionType.None),
+                    fadeInMs = c.optLong("fadeInMs", 0L),
+                    fadeOutMs = c.optLong("fadeOutMs", 0L),
                 )
             },
             texts = (0 until texts.length()).map { i ->
@@ -107,10 +142,30 @@ internal object ProjectJson {
                     rotation = t.optDouble("rotation", 0.0).toFloat(),
                     animIn = enumOf(t.optString("animIn"), TextAnim.None),
                     animOut = enumOf(t.optString("animOut"), TextAnim.None),
+                    isCaption = t.optBoolean("isCaption", false),
                 )
             },
-            music = music?.let { MusicTrack(it.getString("uri"), it.optString("name", "Audio track")) },
+            stickers = (0 until stickers.length()).map { i ->
+                val s = stickers.getJSONObject(i)
+                StickerItem(
+                    id = s.getString("id"),
+                    kind = enumOf(s.optString("kind"), StickerKind.Emoji),
+                    content = s.optString("content"),
+                    startMs = s.optLong("startMs"),
+                    endMs = s.optLong("endMs"),
+                    x = s.optDouble("x", 0.5).toFloat(),
+                    y = s.optDouble("y", 0.5).toFloat(),
+                    scale = s.optDouble("scale", 1.0).toFloat(),
+                    rotation = s.optDouble("rotation", 0.0).toFloat(),
+                    opacity = s.optDouble("opacity", 1.0).toFloat(),
+                )
+            },
+            music = music?.let {
+                MusicTrack(it.getString("uri"), it.optString("name", "Audio track"), it.optLong("durationMs", 0L))
+            },
             musicVolume = o.optDouble("musicVolume", 1.0).toFloat(),
+            musicFadeInMs = o.optLong("musicFadeInMs", 0L),
+            musicFadeOutMs = o.optLong("musicFadeOutMs", 0L),
             aspect = enumOf(o.optString("aspect"), AspectOption.Original),
         )
         return SavedProject(

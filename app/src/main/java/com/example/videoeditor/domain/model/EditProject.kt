@@ -1,5 +1,10 @@
 package com.example.videoeditor.domain.model
 
+/** How a clip hands over to the next one. Played as a short "out" on this clip and "in" on the next. */
+enum class TransitionType(val label: String) {
+    None("None"), Fade("Fade"), Slide("Slide"), Zoom("Zoom"),
+}
+
 /**
  * One piece of the timeline: a trimmed range of a source video, played at [speed] and [volume].
  * Splitting a clip produces two Clips that share the same [uri].
@@ -16,9 +21,24 @@ data class Clip(
     val speed: Float = 1f,
     val volume: Float = 1f,
     val look: Look = Look(),
+    /** Clockwise, in 90-degree steps: 0, 90, 180 or 270. */
+    val rotation: Int = 0,
+    val mirror: Boolean = false,
+    /** 1 = whole frame. Above 1 the frame is zoomed in; [panX]/[panY] (-1..1, y up) move the window. */
+    val zoom: Float = 1f,
+    val panX: Float = 0f,
+    val panY: Float = 0f,
+    /** Transition from this clip into the next one. */
+    val transition: TransitionType = TransitionType.None,
+    val fadeInMs: Long = 0L,
+    val fadeOutMs: Long = 0L,
 ) {
     /** How long the clip lasts in the final video (trimmed length divided by speed). */
     val outputDurationMs: Long get() = ((trimEndMs - trimStartMs) / speed).toLong()
+
+    /** Size of the picture after the user's rotation. */
+    val shownWidth: Int get() = if (rotation % 180 != 0) height else width
+    val shownHeight: Int get() = if (rotation % 180 != 0) width else height
 }
 
 enum class TextFont(val label: String, val family: String) {
@@ -37,7 +57,7 @@ enum class TextAnim(val label: String) { None("None"), Fade("Fade"), Pop("Pop"),
 
 /**
  * Text shown from [startMs] to [endMs]. [x]/[y] are the text centre as a 0..1 fraction of the frame.
- * [backgroundArgb] of 0 means no background box.
+ * [backgroundArgb] of 0 means no background box. [isCaption] marks lines imported from a subtitle file.
  */
 data class TextItem(
     val id: String,
@@ -58,13 +78,26 @@ data class TextItem(
     val rotation: Float = 0f,
     val animIn: TextAnim = TextAnim.None,
     val animOut: TextAnim = TextAnim.None,
+    val isCaption: Boolean = false,
 )
 
-data class MusicTrack(val uri: String, val name: String)
+enum class StickerKind { Emoji, Image }
 
-enum class FilterPreset(val label: String) {
-    None("None"), Bw("B&W"), Noir("Noir"), Warm("Warm"), Cool("Cool"), Vivid("Vivid"), Fade("Fade"),
-}
+/** An emoji or an image shown on top of the video. [content] is the emoji or the image file's URI. */
+data class StickerItem(
+    val id: String,
+    val kind: StickerKind,
+    val content: String,
+    val startMs: Long,
+    val endMs: Long,
+    val x: Float = 0.5f,
+    val y: Float = 0.5f,
+    val scale: Float = 1f,
+    val rotation: Float = 0f,
+    val opacity: Float = 1f,
+)
+
+data class MusicTrack(val uri: String, val name: String, val durationMs: Long = 0L)
 
 /** Colour look of one clip. Adjustments are -1..1. */
 data class Look(
@@ -73,6 +106,10 @@ data class Look(
     val contrast: Float = 0f,
     val saturation: Float = 0f,
 )
+
+enum class FilterPreset(val label: String) {
+    None("None"), Bw("B&W"), Noir("Noir"), Warm("Warm"), Cool("Cool"), Vivid("Vivid"), Fade("Fade"),
+}
 
 enum class AspectOption(val label: String, val ratio: Float?) {
     Original("Original", null),
@@ -85,17 +122,20 @@ enum class AspectOption(val label: String, val ratio: Float?) {
 data class EditProject(
     val clips: List<Clip> = emptyList(),
     val texts: List<TextItem> = emptyList(),
+    val stickers: List<StickerItem> = emptyList(),
     val music: MusicTrack? = null,
     val musicVolume: Float = 1f,
+    val musicFadeInMs: Long = 0L,
+    val musicFadeOutMs: Long = 0L,
     val aspect: AspectOption = AspectOption.Original,
 ) {
     val totalDurationMs: Long get() = clips.sumOf { it.outputDurationMs }
 
-    /** Width / height of the output frame. "Original" follows the first clip. */
+    /** Width / height of the output frame. "Original" follows the first clip (after its rotation). */
     fun frameRatio(): Float {
         aspect.ratio?.let { return it }
         val c = clips.firstOrNull()
-        return if (c != null && c.width > 0 && c.height > 0) c.width.toFloat() / c.height else 16f / 9f
+        return if (c != null && c.shownWidth > 0 && c.shownHeight > 0) c.shownWidth.toFloat() / c.shownHeight else 16f / 9f
     }
 }
 

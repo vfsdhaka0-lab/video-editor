@@ -13,6 +13,15 @@ interface MediaRepository {
     /** True if the file behind [uri] can still be opened (it may have been deleted or moved). */
     suspend fun isAvailable(uri: String): Boolean
 
+    /** Length of an audio file in milliseconds, or 0 if it cannot be read. */
+    suspend fun audioDuration(uri: String): Long
+
+    /** Contents of a small text file (used for subtitle files). */
+    suspend fun readText(uri: String): String
+
+    /** Copies a picked image into app storage (scaled down) so it stays available. Returns its file URI. */
+    suspend fun importSticker(uri: String): String?
+
     /** Human-readable file name for a content URI (used for the music track). */
     suspend fun displayName(uri: String): String
 }

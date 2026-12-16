@@ -3,49 +3,45 @@
 package com.example.videoeditor.editor
 
 import android.graphics.Bitmap
-import android.graphics.Typeface
-import android.text.SpannableString
-import android.text.Spanned
-import android.text.Layout
-import android.text.style.AbsoluteSizeSpan
-import android.text.style.AlignmentSpan
-import android.text.style.BackgroundColorSpan
-import android.text.style.ForegroundColorSpan
-import android.text.style.StyleSpan
-import android.text.style.TypefaceSpan
-import android.text.style.UnderlineSpan
+import android.graphics.Color
+import android.graphics.Matrix
 import androidx.media3.common.Effect
 import androidx.media3.common.MediaItem
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.audio.SonicAudioProcessor
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.BitmapOverlay
+import androidx.media3.effect.Crop
+import androidx.media3.effect.MatrixTransformation
 import androidx.media3.effect.OverlayEffect
 import androidx.media3.effect.OverlaySettings
 import androidx.media3.effect.Presentation
+import androidx.media3.effect.ScaleAndRotateTransformation
 import androidx.media3.effect.SpeedChangeEffect
-import androidx.media3.effect.TextOverlay
 import androidx.media3.effect.TextureOverlay
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.EditedMediaItemSequence
 import androidx.media3.transformer.Effects
 import com.example.videoeditor.domain.editing.TextAnimations
+import com.example.videoeditor.domain.editing.Transitions
 import com.example.videoeditor.domain.model.Clip
 import com.example.videoeditor.domain.model.EditProject
 import com.example.videoeditor.domain.model.ExportResolution
-import com.example.videoeditor.domain.model.Look
-import com.example.videoeditor.domain.model.TextAlignOption
+import com.example.videoeditor.domain.model.MusicTrack
+import com.example.videoeditor.domain.model.StickerItem
 import com.example.videoeditor.domain.model.TextItem
+import com.example.videoeditor.domain.model.TransitionType
 import com.google.common.collect.ImmutableList
 import kotlin.math.roundToInt
 
 /**
  * Turns an [EditProject] into a Media3 [Composition]:
- *  - every clip becomes an EditedMediaItem (trim, speed, volume, common frame size)
+ *  - every clip becomes an EditedMediaItem (trim, speed, colour look, crop, mirror, rotation, volume
+ *    and fades, common frame size)
  *  - clips are merged in order into one video sequence
- *  - background music is a second, looping audio-only sequence mixed in by Transformer
- *  - the colour look and the text items are effects applied to the merged video
+ *  - background music is a second, audio-only sequence mixed in by Transformer
+ *  - transitions, stickers and text are effects applied to the merged video
  */
 object CompositionBuilder {
 
@@ -55,29 +51,25 @@ object CompositionBuilder {
 
         val items = project.clips.map { clip -> editedItem(clip, outW, outH) }
         val sequences = mutableListOf(EditedMediaItemSequence.Builder(*items.toTypedArray()).build())
-
-        project.music?.let { music ->
-            val processors = mutableListOf<AudioProcessor>()
-            if (project.musicVolume != 1f) processors += VolumeAudioProcessor(project.musicVolume)
-            val musicItem = EditedMediaItem.Builder(MediaItem.fromUri(music.uri))
-                .setRemoveVideo(true)
-                .setEffects(Effects(processors, emptyList<Effect>()))
-                .build()
-            // Looping sequences repeat until the longest non-looping sequence (the video) ends.
-            sequences += EditedMediaItemSequence.Builder(musicItem).setIsLooping(true).build()
-        }
-
-        // The colour look is applied per clip (see editedItem); only text overlays go on the merged video.
-        val videoEffects = mutableListOf<Effect>()
-        val texts = project.texts.filter { it.text.isNotBlank() }
-        if (texts.isNotEmpty()) {
-            val overlays: List<TextureOverlay> = texts.map { TimedTextOverlay(it, outW, outH) }
-            videoEffects += OverlayEffect(ImmutableList.copyOf(overlays))
-        }
+        project.music?.let { sequences += musicSequence(project, it) }
 
         // Some clips have no audio track (or are muted). Forcing an audio track makes Transformer fill
         // those parts with silence instead of failing with "preceding MediaItem does not contain any track".
         val builder = Composition.Builder(sequences).experimentalSetForceAudioTrack(true)
+
+        val videoEffects = mutableListOf<Effect>()
+
+        // Transitions work on the whole merged picture, so they come first and the overlays stay put.
+        if (project.clips.size > 1 && project.clips.any { it.transition != TransitionType.None }) {
+            videoEffects += TransitionGeometry(project.clips)
+            videoEffects += OverlayEffect(ImmutableList.of<TextureOverlay>(TransitionFadeOverlay(project.clips, outW, outH)))
+        }
+
+        val overlays = mutableListOf<TextureOverlay>()
+        project.stickers.forEach { overlays += TimedStickerOverlay(it, outW, outH) }
+        project.texts.filter { it.text.isNotBlank() }.forEach { overlays += TimedTextOverlay(it, outW, outH) }
+        if (overlays.isNotEmpty()) videoEffects += OverlayEffect(ImmutableList.copyOf(overlays))
+
         if (videoEffects.isNotEmpty()) {
             builder.setEffects(Effects(emptyList<AudioProcessor>(), videoEffects))
         }
@@ -109,14 +101,112 @@ object CompositionBuilder {
             audioProcessors += SonicAudioProcessor().apply { setSpeed(clip.speed) }
             videoEffects += SpeedChangeEffect(clip.speed)
         }
-        if (clip.volume != 1f && clip.volume > 0f) audioProcessors += VolumeAudioProcessor(clip.volume)
+        if (clip.volume != 1f || clip.fadeInMs > 0 || clip.fadeOutMs > 0) {
+            audioProcessors += GainAudioProcessor(clip.volume, clip.fadeInMs, clip.fadeOutMs, clip.outputDurationMs)
+        }
+
         videoEffects += LookEffects.build(clip.look)
+        // Crop, then mirror, then rotate: the same order the live preview uses.
+        if (clip.zoom > 1.001f) {
+            val half = 1f / clip.zoom
+            val cx = clip.panX * (1f - half)
+            val cy = clip.panY * (1f - half)
+            videoEffects += Crop(cx - half, cx + half, cy - half, cy + half)
+        }
+        if (clip.mirror) {
+            videoEffects += ScaleAndRotateTransformation.Builder().setScale(-1f, 1f).build()
+        }
+        if (clip.rotation != 0) {
+            // Media3 rotates counter-clockwise; the editor's rotation is clockwise.
+            videoEffects += ScaleAndRotateTransformation.Builder().setRotationDegrees(-clip.rotation.toFloat()).build()
+        }
         videoEffects += Presentation.createForWidthAndHeight(outW, outH, Presentation.LAYOUT_SCALE_TO_FIT)
 
         return EditedMediaItem.Builder(mediaItem)
             .setRemoveAudio(clip.volume <= 0f)
             .setEffects(Effects(audioProcessors, videoEffects))
             .build()
+    }
+
+    /**
+     * The music is laid out as exact copies (the last one cut to fit) so the fade in lands on the
+     * first copy and the fade out on the last one. If its length is unknown it just loops.
+     */
+    private fun musicSequence(project: EditProject, music: MusicTrack): EditedMediaItemSequence {
+        val total = project.totalDurationMs
+        val dur = music.durationMs
+        if (dur <= 0L || total / dur > 200L) {
+            val processors = mutableListOf<AudioProcessor>()
+            if (project.musicVolume != 1f) processors += GainAudioProcessor(project.musicVolume, 0L, 0L, total)
+            val item = EditedMediaItem.Builder(MediaItem.fromUri(music.uri))
+                .setRemoveVideo(true)
+                .setEffects(Effects(processors, emptyList<Effect>()))
+                .build()
+            return EditedMediaItemSequence.Builder(item).setIsLooping(true).build()
+        }
+
+        val items = mutableListOf<EditedMediaItem>()
+        var remaining = total
+        var first = true
+        while (remaining > 0L) {
+            val length = minOf(dur, remaining)
+            val last = remaining <= dur
+            val mediaItem = MediaItem.Builder()
+                .setUri(music.uri)
+                .apply {
+                    if (length < dur) {
+                        setClippingConfiguration(
+                            MediaItem.ClippingConfiguration.Builder().setEndPositionMs(length).build()
+                        )
+                    }
+                }
+                .build()
+            val fadeIn = if (first) project.musicFadeInMs else 0L
+            val fadeOut = if (last) project.musicFadeOutMs else 0L
+            val processors = mutableListOf<AudioProcessor>()
+            if (project.musicVolume != 1f || fadeIn > 0 || fadeOut > 0) {
+                processors += GainAudioProcessor(project.musicVolume, fadeIn, fadeOut, length)
+            }
+            items += EditedMediaItem.Builder(mediaItem)
+                .setRemoveVideo(true)
+                .setEffects(Effects(processors, emptyList<Effect>()))
+                .build()
+            remaining -= length
+            first = false
+        }
+        return EditedMediaItemSequence.Builder(*items.toTypedArray()).build()
+    }
+}
+
+/** Slide and zoom transitions: moves and scales the whole merged picture using the shared [Transitions] timing. */
+private class TransitionGeometry(private val clips: List<Clip>) : MatrixTransformation {
+    override fun getMatrix(presentationTimeUs: Long): Matrix {
+        val s = Transitions.stateAt(clips, presentationTimeUs / 1000)
+        // The matrix works in -1..1 coordinates, so a full frame width is 2.
+        return Matrix().apply {
+            postScale(s.scale, s.scale)
+            postTranslate(s.offsetX * 2f, 0f)
+        }
+    }
+}
+
+/** Fade (and the fade part of zoom): a black frame whose opacity follows the shared [Transitions] timing. */
+private class TransitionFadeOverlay(
+    private val clips: List<Clip>,
+    private val frameW: Int,
+    private val frameH: Int,
+) : BitmapOverlay() {
+
+    private val black: Bitmap by lazy {
+        Bitmap.createBitmap(frameW.coerceAtLeast(1), frameH.coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+            .apply { eraseColor(Color.BLACK) }
+    }
+
+    override fun getBitmap(presentationTimeUs: Long): Bitmap = black
+
+    override fun getOverlaySettings(presentationTimeUs: Long): OverlaySettings {
+        val alpha = 1f - Transitions.stateAt(clips, presentationTimeUs / 1000).alpha
+        return OverlaySettings.Builder().setAlphaScale(alpha.coerceIn(0f, 1f)).build()
     }
 }
 
@@ -153,5 +243,23 @@ private class TimedTextOverlay(
             .setScale(s, s)
             .setAlphaScale(if (visible) a.alpha else 0f)
             .build()
+    }
+}
+
+/** A sticker as a full-frame bitmap, built by [StickerBitmapRenderer] (also used by the preview). */
+private class TimedStickerOverlay(
+    private val item: StickerItem,
+    private val frameW: Int,
+    private val frameH: Int,
+) : BitmapOverlay() {
+
+    private val frameBitmap: Bitmap by lazy { StickerBitmapRenderer.renderFrame(item, frameW, frameH) }
+
+    override fun getBitmap(presentationTimeUs: Long): Bitmap = frameBitmap
+
+    override fun getOverlaySettings(presentationTimeUs: Long): OverlaySettings {
+        val t = presentationTimeUs / 1000
+        val visible = t >= item.startMs && t < item.endMs
+        return OverlaySettings.Builder().setAlphaScale(if (visible) item.opacity else 0f).build()
     }
 }

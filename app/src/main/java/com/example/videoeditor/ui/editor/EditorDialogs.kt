@@ -33,6 +33,7 @@ fun ExportDialog(
     onResolution: (ExportResolution) -> Unit,
     onStart: () -> Unit,
     onCancel: () -> Unit,
+    onHide: () -> Unit,
     onClose: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -56,7 +57,7 @@ fun ExportDialog(
                 is ExportState.Running -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Exporting… ${(export.progress * 100).toInt()}%")
                     LinearProgressIndicator(progress = { export.progress }, modifier = Modifier.fillMaxWidth())
-                    Text("Keep the app open until this finishes.")
+                    Text("You can leave the app: the export keeps going and you will get a notification when it is done.")
                 }
                 ExportState.Saving -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Saving…")
@@ -99,7 +100,10 @@ fun ExportDialog(
         dismissButton = {
             when (export) {
                 ExportState.Idle -> TextButton(onClick = onClose) { Text("Cancel") }
-                is ExportState.Running -> TextButton(onClick = onCancel) { Text("Cancel export") }
+                is ExportState.Running -> Row {
+                    TextButton(onClick = onHide) { Text("Hide") }
+                    TextButton(onClick = onCancel) { Text("Cancel export") }
+                }
                 else -> {}
             }
         },

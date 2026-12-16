@@ -3,6 +3,7 @@ package com.example.videoeditor.domain.editing
 import com.example.videoeditor.domain.model.Clip
 import com.example.videoeditor.domain.model.EditProject
 import com.example.videoeditor.domain.model.Look
+import com.example.videoeditor.domain.model.TransitionType
 import com.example.videoeditor.domain.model.VideoItem
 import java.util.UUID
 
@@ -59,6 +60,26 @@ object TimelineOps {
     fun setVolume(p: EditProject, clipId: String, volume: Float): EditProject =
         p.mapClip(clipId) { it.copy(volume = volume.coerceIn(0f, 1f)) }
 
+    fun rotate(p: EditProject, clipId: String): EditProject =
+        p.mapClip(clipId) { it.copy(rotation = (it.rotation + 90) % 360) }
+
+    fun toggleMirror(p: EditProject, clipId: String): EditProject =
+        p.mapClip(clipId) { it.copy(mirror = !it.mirror) }
+
+    fun setCrop(p: EditProject, clipId: String, zoom: Float, panX: Float, panY: Float): EditProject =
+        p.mapClip(clipId) {
+            it.copy(zoom = zoom.coerceIn(1f, 4f), panX = panX.coerceIn(-1f, 1f), panY = panY.coerceIn(-1f, 1f))
+        }
+
+    fun resetTransform(p: EditProject, clipId: String): EditProject =
+        p.mapClip(clipId) { it.copy(rotation = 0, mirror = false, zoom = 1f, panX = 0f, panY = 0f) }
+
+    fun setTransition(p: EditProject, clipId: String, type: TransitionType): EditProject =
+        p.mapClip(clipId) { it.copy(transition = type) }
+
+    fun setClipFades(p: EditProject, clipId: String, fadeInMs: Long, fadeOutMs: Long): EditProject =
+        p.mapClip(clipId) { it.copy(fadeInMs = fadeInMs.coerceAtLeast(0L), fadeOutMs = fadeOutMs.coerceAtLeast(0L)) }
+
     fun setLook(p: EditProject, clipId: String, look: Look): EditProject =
         p.mapClip(clipId) { it.copy(look = look) }
 
@@ -95,7 +116,12 @@ object TimelineOps {
             val e = t.endMs.coerceIn(0L, total)
             if (e - s < 200L) null else t.copy(startMs = s, endMs = e)
         }
-        return p.copy(texts = texts)
+        val stickers = p.stickers.mapNotNull { st ->
+            val s = st.startMs.coerceIn(0L, total)
+            val e = st.endMs.coerceIn(0L, total)
+            if (e - s < 200L) null else st.copy(startMs = s, endMs = e)
+        }
+        return p.copy(texts = texts, stickers = stickers)
     }
 
     private fun EditProject.mapClip(id: String, f: (Clip) -> Clip) =

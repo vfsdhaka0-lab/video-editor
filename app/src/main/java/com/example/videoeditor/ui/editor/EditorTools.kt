@@ -3,6 +3,7 @@
 package com.example.videoeditor.ui.editor
 
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -15,6 +16,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AspectRatio
+import androidx.compose.material.icons.filled.ClosedCaption
+import androidx.compose.material.icons.filled.Crop
+import androidx.compose.material.icons.filled.EmojiEmotions
+import androidx.compose.material.icons.filled.Flip
+import androidx.compose.material.icons.filled.RotateRight
+import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ChevronLeft
@@ -49,6 +56,9 @@ import com.example.videoeditor.domain.model.TextAnim
 import com.example.videoeditor.domain.model.TextFont
 import com.example.videoeditor.domain.editing.TimelineOps
 import com.example.videoeditor.domain.model.AspectOption
+import com.example.videoeditor.domain.model.Clip
+import com.example.videoeditor.domain.model.TransitionType
+import java.util.Locale
 import com.example.videoeditor.domain.model.FilterPreset
 import com.example.videoeditor.domain.model.Look
 import com.example.videoeditor.domain.model.TextItem
@@ -71,6 +81,8 @@ fun ToolBar(state: EditorUiState, vm: EditorViewModel) {
         ToolButton(Icons.Filled.ContentCut, "Split", hasClip, vm::split)
         ToolButton(Icons.Filled.Speed, "Speed", hasClip) { vm.openPanel(EditorPanel.Speed) }
         ToolButton(Icons.Filled.VolumeUp, "Volume", hasClip) { vm.openPanel(EditorPanel.Volume) }
+        ToolButton(Icons.Filled.Crop, "Transform", hasClip) { vm.openPanel(EditorPanel.Transform) }
+        ToolButton(Icons.Filled.SwapHoriz, "Transition", hasClip) { state.selectedClipId?.let(vm::openTransitionFor) }
         ToolButton(Icons.Filled.ContentCopy, "Duplicate", hasClip, vm::duplicateSelected)
         ToolButton(Icons.Filled.Delete, "Delete", hasClip, vm::deleteSelected)
         ToolButton(Icons.Filled.ChevronLeft, "Move left", hasClip) { vm.moveSelected(-1) }
@@ -78,6 +90,8 @@ fun ToolBar(state: EditorUiState, vm: EditorViewModel) {
         Box(Modifier.padding(horizontal = 6.dp).width(1.dp).height(40.dp).align(Alignment.CenterVertically).background(Color(0xFF3A3A3F)))
         ToolButton(Icons.Filled.MusicNote, "Audio") { vm.openPanel(EditorPanel.Audio) }
         ToolButton(Icons.Filled.TextFields, "Text", onClick = vm::addText)
+        ToolButton(Icons.Filled.EmojiEmotions, "Stickers") { vm.openPanel(EditorPanel.Stickers) }
+        ToolButton(Icons.Filled.ClosedCaption, "Captions") { vm.openPanel(EditorPanel.Captions) }
         ToolButton(Icons.Filled.AutoAwesome, "Filters") { vm.openPanel(EditorPanel.Filter) }
         ToolButton(Icons.Filled.Tune, "Adjust") { vm.openPanel(EditorPanel.Adjust) }
         ToolButton(Icons.Filled.AspectRatio, "Ratio") { vm.openPanel(EditorPanel.Ratio) }
@@ -114,6 +128,10 @@ fun ToolPanel(state: EditorUiState, vm: EditorViewModel) {
         EditorPanel.Filter -> "Filters"
         EditorPanel.Adjust -> "Adjust"
         EditorPanel.Ratio -> "Ratio"
+        EditorPanel.Transform -> "Transform"
+        EditorPanel.Transition -> "Transition"
+        EditorPanel.Stickers -> "Stickers"
+        EditorPanel.Captions -> "Captions"
         EditorPanel.None -> ""
     }
     Column(
@@ -128,7 +146,13 @@ fun ToolPanel(state: EditorUiState, vm: EditorViewModel) {
         }
         when (state.panel) {
             EditorPanel.Speed -> if (clip != null) SpeedPanel(clip.id, clip.speed, vm)
-            EditorPanel.Volume -> if (clip != null) VolumePanel(clip.id, clip.volume, vm)
+            EditorPanel.Volume -> if (clip != null) VolumePanel(clip, vm)
+            EditorPanel.Transform -> if (clip != null) TransformPanel(clip, vm)
+            EditorPanel.Transition -> if (clip != null) {
+                TransitionPanel(clip, clip.id == state.project.clips.lastOrNull()?.id, vm)
+            }
+            EditorPanel.Stickers -> StickerPanel(state, vm)
+            EditorPanel.Captions -> CaptionsPanel(state, vm)
             EditorPanel.Audio -> AudioPanel(state, vm)
             EditorPanel.TextEdit -> {
                 val t = state.project.texts.firstOrNull { it.id == state.selectedTextId }
@@ -157,15 +181,165 @@ private fun SpeedPanel(clipId: String, current: Float, vm: EditorViewModel) {
 }
 
 @Composable
-private fun VolumePanel(clipId: String, current: Float, vm: EditorViewModel) {
-    var volume by remember(clipId, current) { mutableFloatStateOf(current) }
-    Text("${(volume * 100).roundToInt()}%", color = MaterialTheme.colorScheme.primary)
+private fun VolumePanel(clip: Clip, vm: EditorViewModel) {
+    var volume by remember(clip.id, clip.volume) { mutableFloatStateOf(clip.volume) }
+    var fadeIn by remember(clip.id, clip.fadeInMs) { mutableFloatStateOf(clip.fadeInMs / 1000f) }
+    var fadeOut by remember(clip.id, clip.fadeOutMs) { mutableFloatStateOf(clip.fadeOutMs / 1000f) }
+    val maxFade = (clip.outputDurationMs / 2000f).coerceIn(0.5f, 5f)
+    val commit = { vm.setClipAudio(clip.id, volume, (fadeIn * 1000).toLong(), (fadeOut * 1000).toLong()) }
+
+    Text("Volume ${(volume * 100).roundToInt()}%", color = MaterialTheme.colorScheme.primary)
+    Slider(value = volume, onValueChange = { volume = it }, valueRange = 0f..1f, onValueChangeFinished = { commit() })
+    Text("Fade in ${String.format(Locale.ROOT, "%.1f", fadeIn)} s", fontSize = 12.sp, color = Color(0xFFB5B5BC))
     Slider(
-        value = volume,
-        onValueChange = { volume = it },
-        valueRange = 0f..1f,
-        onValueChangeFinished = { vm.setVolume(clipId, volume) },
+        value = fadeIn.coerceAtMost(maxFade),
+        onValueChange = { fadeIn = it },
+        valueRange = 0f..maxFade,
+        onValueChangeFinished = { commit() },
     )
+    Text("Fade out ${String.format(Locale.ROOT, "%.1f", fadeOut)} s", fontSize = 12.sp, color = Color(0xFFB5B5BC))
+    Slider(
+        value = fadeOut.coerceAtMost(maxFade),
+        onValueChange = { fadeOut = it },
+        valueRange = 0f..maxFade,
+        onValueChangeFinished = { commit() },
+    )
+}
+
+@Composable
+private fun TransformPanel(clip: Clip, vm: EditorViewModel) {
+    var zoom by remember(clip.id, clip.zoom) { mutableFloatStateOf(clip.zoom) }
+    var panX by remember(clip.id, clip.panX) { mutableFloatStateOf(clip.panX) }
+    var panY by remember(clip.id, clip.panY) { mutableFloatStateOf(clip.panY) }
+    val commit = { vm.setCrop(zoom, panX, panY) }
+
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        OutlinedButton(onClick = vm::rotateSelected) {
+            Icon(Icons.Filled.RotateRight, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(4.dp))
+            Text("Rotate")
+        }
+        OutlinedButton(onClick = vm::toggleMirrorSelected) {
+            Icon(Icons.Filled.Flip, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(4.dp))
+            Text(if (clip.mirror) "Mirrored" else "Mirror")
+        }
+        TextButton(onClick = vm::resetTransform) { Text("Reset") }
+    }
+    Text("Rotation ${clip.rotation}° clockwise", fontSize = 12.sp, color = Color(0xFFB5B5BC))
+    Text("Zoom ${String.format(Locale.ROOT, "%.1f", zoom)}x", color = MaterialTheme.colorScheme.primary)
+    Slider(value = zoom, onValueChange = { zoom = it }, valueRange = 1f..4f, onValueChangeFinished = { commit() })
+    if (zoom > 1.001f) {
+        Text("Move left / right", fontSize = 12.sp, color = Color(0xFFB5B5BC))
+        Slider(value = panX, onValueChange = { panX = it }, valueRange = -1f..1f, onValueChangeFinished = { commit() })
+        Text("Move up / down", fontSize = 12.sp, color = Color(0xFFB5B5BC))
+        Slider(value = panY, onValueChange = { panY = it }, valueRange = -1f..1f, onValueChangeFinished = { commit() })
+    } else {
+        Text("Zoom in to choose which part of the picture to keep.", fontSize = 12.sp, color = Color(0xFFB5B5BC))
+    }
+}
+
+@Composable
+private fun TransitionPanel(clip: Clip, isLast: Boolean, vm: EditorViewModel) {
+    if (isLast) {
+        Text("A transition plays between two clips. Add another clip after this one to use it.", fontSize = 13.sp)
+        return
+    }
+    Text("From this clip into the next one. Press Play to preview it.", fontSize = 12.sp, color = Color(0xFFB5B5BC))
+    Spacer(Modifier.height(6.dp))
+    ChipRow {
+        TransitionType.entries.forEach { t ->
+            FilterChip(selected = clip.transition == t, onClick = { vm.setTransition(t) }, label = { Text(t.label) })
+        }
+    }
+}
+
+private val StickerEmojis = listOf(
+    "😀", "😂", "😍", "😎", "🥳", "😭", "😡", "🤔", "👍", "👏",
+    "🔥", "❤️", "⭐", "✨", "🎉", "💯", "🎵", "🎬", "📍", "🌈",
+    "☀️", "🌙", "⚡", "💥", "🐶", "🐱", "🍕", "🚀", "👑", "🎁",
+)
+
+@Composable
+private fun StickerPanel(state: EditorUiState, vm: EditorViewModel) {
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        uri?.let { vm.addImageSticker(it.toString()) }
+    }
+    val sticker = state.project.stickers.firstOrNull { it.id == state.selectedStickerId }
+    val total = maxOf(state.project.totalDurationMs, 1000L).toFloat()
+
+    Column(
+        Modifier.heightIn(max = 250.dp).verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text("Tap an emoji to add it at the playhead", fontSize = 12.sp, color = Color(0xFFB5B5BC))
+        StickerEmojis.chunked(10).forEach { rowEmojis ->
+            Row(Modifier.horizontalScroll(rememberScrollState())) {
+                rowEmojis.forEach { e ->
+                    Text(
+                        e,
+                        fontSize = 28.sp,
+                        modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { vm.addEmoji(e) }.padding(6.dp),
+                    )
+                }
+            }
+        }
+        OutlinedButton(onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
+            Text("Add a picture (photo or logo)")
+        }
+        if (sticker != null) {
+            Text("Selected sticker", fontWeight = FontWeight.SemiBold)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Size", fontSize = 12.sp, modifier = Modifier.width(60.dp))
+                Slider(
+                    value = sticker.scale,
+                    onValueChange = { v -> vm.editSticker(sticker.id) { it.copy(scale = v) } },
+                    valueRange = 0.2f..5f,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Opacity", fontSize = 12.sp, modifier = Modifier.width(60.dp))
+                Slider(
+                    value = sticker.opacity,
+                    onValueChange = { v -> vm.editSticker(sticker.id) { it.copy(opacity = v) } },
+                    valueRange = 0.1f..1f,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            Text("Visible from ${formatDuration(sticker.startMs)} to ${formatDuration(sticker.endMs)}", fontSize = 12.sp, color = Color(0xFFB5B5BC))
+            RangeSlider(
+                value = sticker.startMs.toFloat()..sticker.endMs.toFloat(),
+                onValueChange = { r ->
+                    val start = r.start.coerceAtMost(total - 300f)
+                    val end = maxOf(r.endInclusive, start + 300f)
+                    vm.editSticker(sticker.id) { it.copy(startMs = start.toLong(), endMs = end.toLong()) }
+                },
+                valueRange = 0f..total,
+            )
+            OutlinedButton(onClick = { vm.deleteSticker(sticker.id) }) { Text("Delete sticker") }
+            Text("Pinch the sticker in the preview to resize it, twist to rotate, drag to move.", fontSize = 12.sp, color = Color(0xFFB5B5BC))
+        }
+    }
+}
+
+@Composable
+private fun CaptionsPanel(state: EditorUiState, vm: EditorViewModel) {
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let { vm.importCaptions(it.toString()) }
+    }
+    val count = state.project.texts.count { it.isCaption }
+    Text(
+        "Import a subtitle file (.srt). Every line becomes a text on the timeline that you can still restyle, move and edit.",
+        fontSize = 13.sp,
+    )
+    Text("Automatic speech-to-text captions are not included yet.", fontSize = 12.sp, color = Color(0xFFB5B5BC))
+    Spacer(Modifier.height(6.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Button(onClick = { picker.launch(arrayOf("*/*")) }) { Text("Import .srt file") }
+        if (count > 0) OutlinedButton(onClick = vm::removeCaptions) { Text("Remove all") }
+    }
+    if (count > 0) Text("$count captions on the timeline", fontSize = 12.sp, color = Color(0xFFB5B5BC))
 }
 
 @Composable
@@ -186,13 +360,31 @@ private fun AudioPanel(state: EditorUiState, vm: EditorViewModel) {
     val music = state.project.music
     if (music == null) {
         Button(onClick = { picker.launch(arrayOf("audio/*")) }) { Text("Add music") }
-        Text("Music loops until the video ends.", fontSize = 12.sp, color = Color(0xFFB5B5BC), modifier = Modifier.padding(top = 6.dp))
+        Text("Music repeats until the video ends.", fontSize = 12.sp, color = Color(0xFFB5B5BC), modifier = Modifier.padding(top = 6.dp))
         return
     }
     var volume by remember(music.uri, state.project.musicVolume) { mutableFloatStateOf(state.project.musicVolume) }
     Text("♪ ${music.name}", maxLines = 1)
     Text("Music volume ${(volume * 100).roundToInt()}%", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
     Slider(value = volume, onValueChange = { volume = it }, valueRange = 0f..1f, onValueChangeFinished = { vm.setMusicVolume(volume) })
+    val fadeMax = (state.project.totalDurationMs / 2000f).coerceIn(0.5f, 8f)
+    var musicFadeIn by remember(music.uri, state.project.musicFadeInMs) { mutableFloatStateOf(state.project.musicFadeInMs / 1000f) }
+    var musicFadeOut by remember(music.uri, state.project.musicFadeOutMs) { mutableFloatStateOf(state.project.musicFadeOutMs / 1000f) }
+    val commitFades = { vm.setMusicFades((musicFadeIn * 1000).toLong(), (musicFadeOut * 1000).toLong()) }
+    Text("Fade in ${String.format(Locale.ROOT, "%.1f", musicFadeIn)} s", fontSize = 12.sp, color = Color(0xFFB5B5BC))
+    Slider(
+        value = musicFadeIn.coerceAtMost(fadeMax),
+        onValueChange = { musicFadeIn = it },
+        valueRange = 0f..fadeMax,
+        onValueChangeFinished = { commitFades() },
+    )
+    Text("Fade out ${String.format(Locale.ROOT, "%.1f", musicFadeOut)} s", fontSize = 12.sp, color = Color(0xFFB5B5BC))
+    Slider(
+        value = musicFadeOut.coerceAtMost(fadeMax),
+        onValueChange = { musicFadeOut = it },
+        valueRange = 0f..fadeMax,
+        onValueChangeFinished = { commitFades() },
+    )
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedButton(onClick = { picker.launch(arrayOf("audio/*")) }) { Text("Change") }
         OutlinedButton(onClick = vm::removeMusic) { Text("Remove") }
