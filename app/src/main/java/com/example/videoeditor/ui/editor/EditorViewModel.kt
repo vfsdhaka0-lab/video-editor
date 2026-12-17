@@ -309,6 +309,15 @@ class EditorViewModel(
         commit(TimelineOps.move(s.project, id, delta))
     }
 
+    /** Reorders a clip after a direct drag on the video timeline. */
+    fun moveSelectedToIndex(clipId: String, targetIndex: Int) {
+        val project = _state.value.project
+        val from = project.clips.indexOfFirst { it.id == clipId }
+        if (from < 0 || targetIndex !in project.clips.indices || from == targetIndex) return
+        commit(TimelineOps.move(project, clipId, targetIndex - from))
+        _state.update { it.copy(selectedClipId = clipId) }
+    }
+
     fun setTrim(clipId: String, startMs: Long, endMs: Long) =
         commit(TimelineOps.setTrim(_state.value.project, clipId, startMs, endMs))
 
