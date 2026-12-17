@@ -66,6 +66,7 @@ import com.example.videoeditor.domain.model.ExportState
 import com.example.videoeditor.domain.model.StickerItem
 import com.example.videoeditor.domain.model.TextAnim
 import com.example.videoeditor.domain.model.TextItem
+import com.example.videoeditor.domain.model.TimelineTrackType
 import com.example.videoeditor.editor.StickerBitmapRenderer
 import com.example.videoeditor.editor.TextBitmapRenderer
 import com.example.videoeditor.ui.common.formatDuration
@@ -228,7 +229,12 @@ fun EditorScreen(
                     onSelectAudio = { viewModel.openPanel(EditorPanel.Audio) },
                     onTrim = viewModel::setTrim,
                     onAddClips = onAddClips,
-                    onMoveClip = viewModel::moveSelectedToIndex,
+                    onAddVideoTrack = { viewModel.addTimelineTrack(TimelineTrackType.Video) },
+                    onAddAudioTrack = { viewModel.addTimelineTrack(TimelineTrackType.Audio) },
+                    onAddSelectedClipToTrack = viewModel::copySelectedClipToTrack,
+                    onMoveTimelineClip = viewModel::moveTimelineClip,
+                    onRemoveTimelineTrack = viewModel::removeTimelineTrack,
+                    onToggleTimelineTrackLock = viewModel::setTimelineTrackLocked,
                     modifier = Modifier.height(176.dp),
                 )
 
