@@ -228,6 +228,7 @@ fun EditorScreen(
                     onSelectAudio = { viewModel.openPanel(EditorPanel.Audio) },
                     onTrim = viewModel::setTrim,
                     onAddClips = onAddClips,
+                    onMoveClip = viewModel::moveSelectedToIndex,
                     modifier = Modifier.height(176.dp),
                 )
 
