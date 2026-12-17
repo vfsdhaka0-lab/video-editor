@@ -14,6 +14,9 @@ import com.example.videoeditor.domain.model.TextAnim
 import com.example.videoeditor.domain.model.TextFont
 import com.example.videoeditor.domain.model.TextItem
 import com.example.videoeditor.domain.model.TransitionType
+import com.example.videoeditor.domain.model.TimelineTrack
+import com.example.videoeditor.domain.model.TimelineTrackClip
+import com.example.videoeditor.domain.model.TimelineTrackType
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -23,7 +26,7 @@ internal object ProjectJson {
     fun encode(saved: SavedProject): String {
         val p = saved.project
         return JSONObject().apply {
-            put("version", 2)
+            put("version", 3)
             put("id", saved.id)
             put("name", saved.name)
             put("updatedAt", saved.updatedAt)
@@ -49,6 +52,25 @@ internal object ProjectJson {
                             .put("panX", c.panX.toDouble()).put("panY", c.panY.toDouble())
                             .put("transition", c.transition.name)
                             .put("fadeInMs", c.fadeInMs).put("fadeOutMs", c.fadeOutMs)
+                    )
+                }
+            })
+            put("timelineTracks", JSONArray().also { tracks ->
+                p.timelineTracks.forEach { track ->
+                    tracks.put(JSONObject()
+                        .put("id", track.id)
+                        .put("name", track.name)
+                        .put("type", track.type.name)
+                        .put("order", track.order)
+                        .put("isMuted", track.isMuted)
+                        .put("isHidden", track.isHidden)
+                        .put("isLocked", track.isLocked)
+                        .put("clips", JSONArray().also { placedClips ->
+                            track.clips.forEach { placed ->
+                                val c = placed.clip
+                                placedClips.put(clipJson(c).put("startMs", placed.startMs))
+                            }
+                        })
                     )
                 }
             })
@@ -95,6 +117,7 @@ internal object ProjectJson {
         val clips = o.optJSONArray("clips") ?: JSONArray()
         val texts = o.optJSONArray("texts") ?: JSONArray()
         val stickers = o.optJSONArray("stickers") ?: JSONArray()
+        val tracks = o.optJSONArray("timelineTracks") ?: JSONArray()
 
         val project = EditProject(
             clips = (0 until clips.length()).map { i ->
@@ -167,6 +190,26 @@ internal object ProjectJson {
             musicFadeInMs = o.optLong("musicFadeInMs", 0L),
             musicFadeOutMs = o.optLong("musicFadeOutMs", 0L),
             aspect = enumOf(o.optString("aspect"), AspectOption.Original),
+            timelineTracks = (0 until tracks.length()).map { i ->
+                val track = tracks.getJSONObject(i)
+                val placed = track.optJSONArray("clips") ?: JSONArray()
+                TimelineTrack(
+                    id = track.getString("id"),
+                    name = track.optString("name", "Track ${i + 1}"),
+                    type = enumOf(track.optString("type"), TimelineTrackType.Video),
+                    order = track.optInt("order", i),
+                    isMuted = track.optBoolean("isMuted", false),
+                    isHidden = track.optBoolean("isHidden", false),
+                    isLocked = track.optBoolean("isLocked", false),
+                    clips = (0 until placed.length()).map { j ->
+                        val c = placed.getJSONObject(j)
+                        TimelineTrackClip(
+                            clip = clipFromJson(c, legacyLook),
+                            startMs = c.optLong("startMs", 0L).coerceAtLeast(0L),
+                        )
+                    },
+                )
+            }.sortedBy(TimelineTrack::order),
         )
         return SavedProject(
             id = o.getString("id"),
@@ -175,6 +218,41 @@ internal object ProjectJson {
             project = project,
         )
     }
+
+    private fun clipJson(c: Clip): JSONObject = JSONObject()
+        .put("id", c.id).put("uri", c.uri).put("name", c.name)
+        .put("sourceDurationMs", c.sourceDurationMs)
+        .put("width", c.width).put("height", c.height)
+        .put("trimStartMs", c.trimStartMs).put("trimEndMs", c.trimEndMs)
+        .put("speed", c.speed.toDouble()).put("volume", c.volume.toDouble())
+        .put("look", lookJson(c.look))
+        .put("rotation", c.rotation).put("mirror", c.mirror)
+        .put("zoom", c.zoom.toDouble())
+        .put("panX", c.panX.toDouble()).put("panY", c.panY.toDouble())
+        .put("transition", c.transition.name)
+        .put("fadeInMs", c.fadeInMs).put("fadeOutMs", c.fadeOutMs)
+
+    private fun clipFromJson(c: JSONObject, legacyLook: Look): Clip = Clip(
+        id = c.getString("id"),
+        uri = c.getString("uri"),
+        name = c.optString("name", "Video"),
+        sourceDurationMs = c.optLong("sourceDurationMs"),
+        width = c.optInt("width"),
+        height = c.optInt("height"),
+        trimStartMs = c.optLong("trimStartMs"),
+        trimEndMs = c.optLong("trimEndMs"),
+        speed = c.optDouble("speed", 1.0).toFloat(),
+        volume = c.optDouble("volume", 1.0).toFloat(),
+        look = lookFrom(c.optJSONObject("look"), legacyLook),
+        rotation = c.optInt("rotation", 0),
+        mirror = c.optBoolean("mirror", false),
+        zoom = c.optDouble("zoom", 1.0).toFloat(),
+        panX = c.optDouble("panX", 0.0).toFloat(),
+        panY = c.optDouble("panY", 0.0).toFloat(),
+        transition = enumOf(c.optString("transition"), TransitionType.None),
+        fadeInMs = c.optLong("fadeInMs", 0L),
+        fadeOutMs = c.optLong("fadeOutMs", 0L),
+    )
 
     private fun lookJson(l: Look): JSONObject = JSONObject()
         .put("filter", l.filter.name)
