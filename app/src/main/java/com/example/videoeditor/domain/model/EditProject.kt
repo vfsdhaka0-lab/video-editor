@@ -128,8 +128,16 @@ data class EditProject(
     val musicFadeInMs: Long = 0L,
     val musicFadeOutMs: Long = 0L,
     val aspect: AspectOption = AspectOption.Original,
+    /** Additional independently positioned lanes. The legacy [clips] list remains the primary V1 lane. */
+    val timelineTracks: List<TimelineTrack> = emptyList(),
 ) {
     val totalDurationMs: Long get() = clips.sumOf { it.outputDurationMs }
+
+    /** Full editor canvas duration, including clips placed on additional lanes. */
+    val timelineDurationMs: Long get() = maxOf(
+        totalDurationMs,
+        timelineTracks.maxOfOrNull { track -> track.clips.maxOfOrNull { it.endMs } ?: 0L } ?: 0L,
+    )
 
     /** Width / height of the output frame. "Original" follows the first clip (after its rotation). */
     fun frameRatio(): Float {
