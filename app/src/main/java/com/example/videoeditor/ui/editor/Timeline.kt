@@ -15,6 +15,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
@@ -79,6 +80,7 @@ fun Timeline(
     onSelectAudio: () -> Unit,
     onTrim: (String, Long, Long) -> Unit,
     onAddClips: () -> Unit,
+    onMoveClip: (String, Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val density = LocalDensity.current
@@ -149,6 +151,14 @@ fun Timeline(
                             modifier = Modifier.placedAt(widthPx) { wPx / 2f + (startMs - position.value) * pxPerMs },
                             onClick = { onSelectClip(c.id) },
                             onTrim = { s, e -> onTrim(c.id, s, e) },
+                            onMove = { dragPx ->
+                                val targetCenterMs = startMs + (dragPx / pxPerMs).toLong() + c.outputDurationMs / 2L
+                                val targetIndex = starts.indices.minByOrNull { index ->
+                                    val center = starts[index] + project.clips[index].outputDurationMs / 2L
+                                    kotlin.math.abs(center - targetCenterMs)
+                                } ?: i
+                                if (targetIndex != i) onMoveClip(c.id, targetIndex)
+                            },
                         )
                     }
                 }
@@ -322,8 +332,10 @@ private fun ClipStrip(
     modifier: Modifier,
     onClick: () -> Unit,
     onTrim: (Long, Long) -> Unit,
+    onMove: (Float) -> Unit,
 ) {
     val ctx = LocalContext.current
+    var dragOffsetPx by remember(clip.id) { mutableFloatStateOf(0f) }
     val tilePx = with(LocalDensity.current) { TileDp.toPx() }
     val tileMs = tilePx / pxPerMs
     val tileCount = ceil(widthPx / tilePx).toInt().coerceAtLeast(1)
@@ -339,7 +351,22 @@ private fun ClipStrip(
         }
     }
 
-    Box(modifier) {
+    Box(
+        modifier.graphicsLayer { translationX = dragOffsetPx; alpha = if (dragOffsetPx == 0f) 1f else 0.82f }
+            .pointerInput(clip.id, pxPerMs) {
+                detectDragGestures(
+                    onDragEnd = {
+                        val finalOffset = dragOffsetPx
+                        dragOffsetPx = 0f
+                        if (kotlin.math.abs(finalOffset) > 12f) onMove(finalOffset)
+                    },
+                    onDragCancel = { dragOffsetPx = 0f },
+                ) { change, amount ->
+                    change.consume()
+                    dragOffsetPx += amount.x
+                }
+            }
+    ) {
         Box(
             Modifier
                 .fillMaxSize()
