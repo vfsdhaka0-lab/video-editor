@@ -9,6 +9,7 @@ import androidx.media3.common.Player
 import com.example.videoeditor.VideoEditorApp
 import com.example.videoeditor.domain.editing.SrtParser
 import com.example.videoeditor.domain.editing.TimelineOps
+import com.example.videoeditor.domain.editing.MultiTrackTimelineOps
 import com.example.videoeditor.domain.editing.Transitions
 import com.example.videoeditor.domain.model.AspectOption
 import com.example.videoeditor.domain.model.Clip
@@ -22,6 +23,7 @@ import com.example.videoeditor.domain.model.StickerItem
 import com.example.videoeditor.domain.model.StickerKind
 import com.example.videoeditor.domain.model.TextItem
 import com.example.videoeditor.domain.model.TransitionType
+import com.example.videoeditor.domain.model.TimelineTrackType
 import com.example.videoeditor.domain.model.VideoItem
 import com.example.videoeditor.domain.repository.MediaRepository
 import com.example.videoeditor.domain.repository.ProjectRepository
@@ -153,18 +155,26 @@ class EditorViewModel(
             }
             // Source videos may have been deleted since the project was saved.
             val available = saved.project.clips.filter { mediaRepository.isAvailable(it.uri) }
-            val removed = saved.project.clips.size - available.size
-            if (available.isEmpty()) {
+            val availableTracks = saved.project.timelineTracks.map { track ->
+                track.copy(clips = track.clips.filter { mediaRepository.isAvailable(it.clip.uri) })
+            }
+            val removed = (saved.project.clips.size - available.size) +
+                (saved.project.timelineTracks.sumOf { it.clips.size } - availableTracks.sumOf { it.clips.size })
+            if (available.isEmpty() && availableTracks.all { it.clips.isEmpty() }) {
                 _state.value = EditorUiState(message = "The videos in this project are no longer on the device")
                 return@launch
             }
             val music = saved.project.music?.takeIf { mediaRepository.isAvailable(it.uri) }
-            val project = TimelineOps.normalize(saved.project.copy(clips = available, music = music))
+            val project = TimelineOps.normalize(saved.project.copy(
+                clips = available,
+                timelineTracks = availableTracks,
+                music = music,
+            ))
             projectId = saved.id
             projectName = saved.name
             _state.value = EditorUiState(
                 project = project,
-                selectedClipId = available.first().id,
+                selectedClipId = available.firstOrNull()?.id,
                 message = if (removed > 0) "$removed clip(s) removed: the video file is missing" else null,
             )
             _position.value = 0L
@@ -178,7 +188,7 @@ class EditorViewModel(
     /** Saves right away. Also called when leaving the editor or the app goes to the background. */
     fun saveNow(manual: Boolean = false) {
         val project = _state.value.project
-        if (project.clips.isEmpty()) return
+        if (project.clips.isEmpty() && project.timelineTracks.none { it.clips.isNotEmpty() }) return
         saveJob?.cancel()
         viewModelScope.launch {
             projects.save(projectId, projectName, project) // IO
@@ -192,7 +202,9 @@ class EditorViewModel(
         saveJob = viewModelScope.launch {
             delay(1000)
             val project = _state.value.project
-            if (project.clips.isNotEmpty()) projects.save(projectId, projectName, project)
+            if (project.clips.isNotEmpty() || project.timelineTracks.any { it.clips.isNotEmpty() }) {
+                projects.save(projectId, projectName, project)
+            }
         }
     }
 
@@ -290,17 +302,23 @@ class EditorViewModel(
     fun deleteSelected() {
         val s = _state.value
         val id = s.selectedClipId ?: return
-        if (s.project.clips.size <= 1) {
-            post("A project needs at least one clip.")
-            return
+        if (s.project.clips.any { it.id == id }) {
+            if (s.project.clips.size <= 1) {
+                post("A project needs at least one primary video clip.")
+                return
+            }
+            commit(TimelineOps.delete(s.project, id))
+        } else {
+            commit(MultiTrackTimelineOps.deleteClip(s.project, id))
         }
-        commit(TimelineOps.delete(s.project, id))
     }
 
     fun duplicateSelected() {
         val s = _state.value
         val id = s.selectedClipId ?: return
-        commit(TimelineOps.duplicate(s.project, id))
+        val updated = if (s.project.clips.any { it.id == id }) TimelineOps.duplicate(s.project, id)
+        else MultiTrackTimelineOps.duplicateClip(s.project, id)
+        commit(updated)
     }
 
     fun moveSelected(delta: Int) {
@@ -309,23 +327,78 @@ class EditorViewModel(
         commit(TimelineOps.move(s.project, id, delta))
     }
 
-    /** Reorders a clip after a direct drag on the video timeline. */
-    fun moveSelectedToIndex(clipId: String, targetIndex: Int) {
+    fun setTrim(clipId: String, startMs: Long, endMs: Long) {
         val project = _state.value.project
-        val from = project.clips.indexOfFirst { it.id == clipId }
-        if (from < 0 || targetIndex !in project.clips.indices || from == targetIndex) return
-        commit(TimelineOps.move(project, clipId, targetIndex - from))
-        _state.update { it.copy(selectedClipId = clipId) }
+        val inPrimary = project.clips.any { it.id == clipId }
+        val updated = if (inPrimary) TimelineOps.setTrim(project, clipId, startMs, endMs)
+        else MultiTrackTimelineOps.trimClip(project, clipId, startMs, endMs)
+        commit(updated)
     }
 
-    fun setTrim(clipId: String, startMs: Long, endMs: Long) =
-        commit(TimelineOps.setTrim(_state.value.project, clipId, startMs, endMs))
+    // ---- independent timeline lanes -----------------------------------------------------
 
-    fun setSpeed(clipId: String, speed: Float) =
-        commit(TimelineOps.setSpeed(_state.value.project, clipId, speed))
+    fun addTimelineTrack(type: TimelineTrackType, name: String? = null) {
+        commit(MultiTrackTimelineOps.addTrack(_state.value.project, type, name))
+    }
 
-    fun setVolume(clipId: String, volume: Float) =
-        commit(TimelineOps.setVolume(_state.value.project, clipId, volume))
+    fun removeTimelineTrack(trackId: String) {
+        commit(MultiTrackTimelineOps.removeTrack(_state.value.project, trackId))
+    }
+
+    fun addClipToTrack(trackId: String, clip: Clip, startMs: Long) {
+        commit(MultiTrackTimelineOps.addClip(_state.value.project, trackId, clip, startMs))
+    }
+
+    /** Copies the selected primary-lane clip into another lane at its current timeline position. */
+    fun copySelectedClipToTrack(trackId: String) {
+        val project = _state.value.project
+        val id = _state.value.selectedClipId ?: return
+        val index = project.clips.indexOfFirst { it.id == id }
+        if (index < 0) return
+        val startMs = project.clips.take(index).sumOf { it.outputDurationMs }
+        val copy = project.clips[index].copy(id = UUID.randomUUID().toString())
+        commit(MultiTrackTimelineOps.addClip(project, trackId, copy, startMs))
+    }
+
+    fun moveTimelineClip(clipId: String, targetTrackId: String, startMs: Long) {
+        commit(MultiTrackTimelineOps.moveClip(_state.value.project, clipId, targetTrackId, startMs))
+    }
+
+    fun deleteTimelineClip(clipId: String) {
+        commit(MultiTrackTimelineOps.deleteClip(_state.value.project, clipId))
+    }
+
+    fun setTimelineTrackLocked(trackId: String, locked: Boolean) {
+        commit(MultiTrackTimelineOps.setTrackLocked(_state.value.project, trackId, locked))
+    }
+
+    fun setTimelineTrackHidden(trackId: String, hidden: Boolean) {
+        commit(MultiTrackTimelineOps.setTrackHidden(_state.value.project, trackId, hidden))
+    }
+
+    fun setTimelineTrackMuted(trackId: String, muted: Boolean) {
+        commit(MultiTrackTimelineOps.setTrackMuted(_state.value.project, trackId, muted))
+    }
+
+    fun reorderTimelineTrack(trackId: String, newOrder: Int) {
+        commit(MultiTrackTimelineOps.reorderTrack(_state.value.project, trackId, newOrder))
+    }
+
+    fun setSpeed(clipId: String, speed: Float) {
+        val project = _state.value.project
+        val updated = if (project.clips.any { it.id == clipId }) TimelineOps.setSpeed(project, clipId, speed)
+        else MultiTrackTimelineOps.updateClip(project, clipId) {
+            it.copy(speed = speed.coerceIn(TimelineOps.MIN_SPEED, TimelineOps.MAX_SPEED))
+        }
+        commit(updated)
+    }
+
+    fun setVolume(clipId: String, volume: Float) {
+        val project = _state.value.project
+        val updated = if (project.clips.any { it.id == clipId }) TimelineOps.setVolume(project, clipId, volume)
+        else MultiTrackTimelineOps.updateClip(project, clipId) { it.copy(volume = volume.coerceIn(0f, 1f)) }
+        commit(updated)
+    }
 
     // ---- text ---------------------------------------------------------------------------
 
@@ -385,24 +458,37 @@ class EditorViewModel(
         commit(block(s.project, id))
     }
 
-    fun rotateSelected() = withSelectedClip { p, id -> TimelineOps.rotate(p, id) }
+    private fun updateClipAcrossTracks(
+        project: EditProject,
+        clipId: String,
+        transform: (Clip) -> Clip,
+    ): EditProject = if (project.clips.any { it.id == clipId }) {
+        project.copy(clips = project.clips.map { if (it.id == clipId) transform(it) else it })
+    } else {
+        MultiTrackTimelineOps.updateClip(project, clipId, transform)
+    }
 
-    fun toggleMirrorSelected() = withSelectedClip { p, id -> TimelineOps.toggleMirror(p, id) }
+    fun rotateSelected() = withSelectedClip { p, id -> updateClipAcrossTracks(p, id) { it.copy(rotation = (it.rotation + 90) % 360) } }
+
+    fun toggleMirrorSelected() = withSelectedClip { p, id -> updateClipAcrossTracks(p, id) { it.copy(mirror = !it.mirror) } }
 
     fun setCrop(zoom: Float, panX: Float, panY: Float) =
-        withSelectedClip { p, id -> TimelineOps.setCrop(p, id, zoom, panX, panY) }
+        withSelectedClip { p, id -> updateClipAcrossTracks(p, id) { it.copy(zoom = zoom.coerceIn(1f, 4f), panX = panX.coerceIn(-1f, 1f), panY = panY.coerceIn(-1f, 1f)) } }
 
-    fun resetTransform() = withSelectedClip { p, id -> TimelineOps.resetTransform(p, id) }
+    fun resetTransform() = withSelectedClip { p, id -> updateClipAcrossTracks(p, id) { it.copy(rotation = 0, mirror = false, zoom = 1f, panX = 0f, panY = 0f) } }
 
     fun setTransition(type: TransitionType) {
-        withSelectedClip { p, id -> TimelineOps.setTransition(p, id, type) }
+        withSelectedClip { p, id -> updateClipAcrossTracks(p, id) { it.copy(transition = type) } }
         showTransitionSpot()
     }
 
     /** Volume and fades are one edit so a single undo reverts them together. */
     fun setClipAudio(clipId: String, volume: Float, fadeInMs: Long, fadeOutMs: Long) {
         val p = _state.value.project
-        commit(TimelineOps.setClipFades(TimelineOps.setVolume(p, clipId, volume), clipId, fadeInMs, fadeOutMs))
+        val updated = updateClipAcrossTracks(p, clipId) {
+            it.copy(volume = volume.coerceIn(0f, 1f), fadeInMs = fadeInMs.coerceAtLeast(0L), fadeOutMs = fadeOutMs.coerceAtLeast(0L))
+        }
+        commit(updated)
     }
 
     // ---- stickers -----------------------------------------------------------------------
@@ -525,14 +611,26 @@ class EditorViewModel(
 
     fun applyLookToAll() {
         val s = _state.value
-        val clip = s.project.clips.firstOrNull { it.id == s.selectedClipId } ?: return
-        commit(TimelineOps.applyLookToAll(s.project, clip.look))
+        val selectedId = s.selectedClipId ?: return
+        val selected = s.project.clips.firstOrNull { it.id == selectedId }
+            ?: s.project.timelineTracks.asSequence().flatMap { it.clips.asSequence() }
+                .firstOrNull { it.clip.id == selectedId }?.clip
+            ?: return
+        val look = selected.look
+        var updated = s.project.copy(clips = s.project.clips.map { it.copy(look = look) })
+        updated.timelineTracks.forEach { track ->
+            track.clips.forEach { placed ->
+                updated = MultiTrackTimelineOps.updateClip(updated, placed.clip.id) { it.copy(look = look) }
+            }
+        }
+        commit(updated)
     }
 
     private fun updateSelectedLook(transform: (Look) -> Look) {
         val s = _state.value
-        val clip = s.project.clips.firstOrNull { it.id == s.selectedClipId } ?: return
-        commit(TimelineOps.setLook(s.project, clip.id, transform(clip.look)))
+        val id = s.selectedClipId ?: return
+        val updated = updateClipAcrossTracks(s.project, id) { it.copy(look = transform(it.look)) }
+        commit(updated)
     }
 
     /** The preview shows the clip under the playhead, so bring the playhead to the clip being edited. */
@@ -583,7 +681,9 @@ class EditorViewModel(
         val pos = _position.value.coerceIn(0L, p.totalDurationMs)
 
         _state.update { s ->
-            val clipId = s.selectedClipId?.takeIf { id -> p.clips.any { it.id == id } } ?: p.clips.firstOrNull()?.id
+            val clipId = s.selectedClipId?.takeIf { id ->
+                p.clips.any { it.id == id } || p.timelineTracks.any { track -> track.clips.any { it.clip.id == id } }
+            } ?: p.clips.firstOrNull()?.id
             val textId = s.selectedTextId?.takeIf { id -> p.texts.any { it.id == id } }
             val stickerId = s.selectedStickerId?.takeIf { id -> p.stickers.any { it.id == id } }
             s.copy(
