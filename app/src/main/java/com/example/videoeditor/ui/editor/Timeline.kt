@@ -3,6 +3,8 @@ package com.example.videoeditor.ui.editor
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -15,7 +17,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
@@ -40,6 +41,9 @@ import com.example.videoeditor.domain.model.EditProject
 import com.example.videoeditor.domain.model.Look
 import com.example.videoeditor.domain.model.StickerKind
 import com.example.videoeditor.domain.model.TransitionType
+import com.example.videoeditor.domain.model.TimelineTrack
+import com.example.videoeditor.domain.model.TimelineTrackClip
+import com.example.videoeditor.domain.model.TimelineTrackType
 import com.example.videoeditor.ui.common.formatDuration
 import com.example.videoeditor.ui.common.formatSpeed
 import kotlin.math.ceil
@@ -80,7 +84,12 @@ fun Timeline(
     onSelectAudio: () -> Unit,
     onTrim: (String, Long, Long) -> Unit,
     onAddClips: () -> Unit,
-    onMoveClip: (String, Int) -> Unit,
+    onAddVideoTrack: () -> Unit,
+    onAddAudioTrack: () -> Unit,
+    onAddSelectedClipToTrack: (String) -> Unit,
+    onMoveTimelineClip: (String, String, Long) -> Unit,
+    onRemoveTimelineTrack: (String) -> Unit,
+    onToggleTimelineTrackLock: (String, Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val density = LocalDensity.current
@@ -130,11 +139,18 @@ fun Timeline(
     ) {
         val wPx = constraints.maxWidth.toFloat()
 
-        Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(vertical = 4.dp)
+                .verticalScroll(rememberScrollState())
+        ) {
             TimeRuler(position, pxPerMs, total, Modifier.fillMaxWidth().height(18.dp))
             Spacer(Modifier.height(4.dp))
 
-            // Video track
+            // Primary sequential video lane (V1)
+            Text("V1 · Main video", color = Color(0xFFBFC0C8), fontSize = 10.sp,
+                modifier = Modifier.padding(start = 4.dp, bottom = 2.dp))
             Box(Modifier.fillMaxWidth().height(VideoTrackHeight)) {
                 project.clips.forEachIndexed { i, c ->
                     key(c.id) {
@@ -151,14 +167,6 @@ fun Timeline(
                             modifier = Modifier.placedAt(widthPx) { wPx / 2f + (startMs - position.value) * pxPerMs },
                             onClick = { onSelectClip(c.id) },
                             onTrim = { s, e -> onTrim(c.id, s, e) },
-                            onMove = { dragPx ->
-                                val targetCenterMs = startMs + (dragPx / pxPerMs).toLong() + c.outputDurationMs / 2L
-                                val targetIndex = starts.indices.minByOrNull { index ->
-                                    val center = starts[index] + project.clips[index].outputDurationMs / 2L
-                                    kotlin.math.abs(center - targetCenterMs)
-                                } ?: i
-                                if (targetIndex != i) onMoveClip(c.id, targetIndex)
-                            },
                         )
                     }
                 }
@@ -195,6 +203,73 @@ fun Timeline(
                             ) {
                                 Text(if (type == TransitionType.None) "+" else "⇄", color = Color.Black, fontSize = 12.sp)
                             }
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(6.dp))
+
+            // Additional independently positioned lanes. The legacy video lane above remains V1.
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("＋ Video track", color = Color(0xFFB9C8FF), fontSize = 10.sp,
+                    modifier = Modifier.clickable(onClick = onAddVideoTrack).padding(3.dp))
+                Text("＋ Audio track", color = Color(0xFF8DD8C8), fontSize = 10.sp,
+                    modifier = Modifier.clickable(onClick = onAddAudioTrack).padding(3.dp))
+            }
+
+            project.timelineTracks.sortedBy { it.order }.forEach { track ->
+                key(track.id) {
+                    Row(
+                        Modifier.fillMaxWidth().height(20.dp).padding(horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(track.name, color = Color(0xFFBFC0C8), fontSize = 10.sp)
+                        Text(
+                            if (track.isLocked) "Unlock" else "Lock",
+                            color = Color(0xFF9A9AA0), fontSize = 9.sp,
+                            modifier = Modifier.clickable { onToggleTimelineTrackLock(track.id, !track.isLocked) },
+                        )
+                        Text(
+                            "+ selected",
+                            color = if (selectedClipId == null) Color(0xFF66666C) else Color(0xFFBFC0C8),
+                            fontSize = 9.sp,
+                            modifier = Modifier.clickable(enabled = selectedClipId != null && !track.isLocked) {
+                                onAddSelectedClipToTrack(track.id)
+                            },
+                        )
+                        Spacer(Modifier.weight(1f))
+                        Text("×", color = Color(0xFF9A9AA0), fontSize = 13.sp,
+                            modifier = Modifier.clickable { onRemoveTimelineTrack(track.id) }.padding(horizontal = 4.dp))
+                    }
+                    Box(Modifier.fillMaxWidth().height(40.dp).background(Color(0xFF17171B))) {
+                        track.clips.forEach { placed ->
+                            key(placed.clip.id) {
+                                TrackClipBlock(
+                                    placed = placed,
+                                    track = track,
+                                    selected = placed.clip.id == selectedClipId,
+                                    startMs = placed.startMs,
+                                    pxPerMs = pxPerMs,
+                                    modifier = Modifier.placedAt(placed.clip.outputDurationMs * pxPerMs) {
+                                        wPx / 2f + (placed.startMs - position.value) * pxPerMs
+                                    },
+                                    onSelect = { onSelectClip(placed.clip.id) },
+                                    onMove = { newStart -> onMoveTimelineClip(placed.clip.id, track.id, newStart) },
+                                )
+                            }
+                        }
+                        if (track.clips.isEmpty()) {
+                            Text(
+                                if (track.isLocked) "Track locked" else "Add selected clip to this lane",
+                                color = Color(0xFF66666C), fontSize = 9.sp,
+                                modifier = Modifier.align(Alignment.CenterStart).padding(start = 8.dp),
+                            )
                         }
                     }
                 }
@@ -305,6 +380,53 @@ fun Timeline(
     }
 }
 
+@Composable
+private fun TrackClipBlock(
+    placed: TimelineTrackClip,
+    track: TimelineTrack,
+    selected: Boolean,
+    startMs: Long,
+    pxPerMs: Float,
+    modifier: Modifier,
+    onSelect: () -> Unit,
+    onMove: (Long) -> Unit,
+) {
+    var dragDx by remember(placed.clip.id, startMs) { mutableFloatStateOf(0f) }
+    Box(
+        modifier.offset { IntOffset(dragDx.roundToInt(), 0) }
+            .pointerInput(placed.clip.id, track.id, startMs, pxPerMs, track.isLocked) {
+                if (!track.isLocked) {
+                    detectHorizontalDragGestures(
+                        onDragEnd = {
+                            if (kotlin.math.abs(dragDx) > 2f) {
+                                onMove((startMs + dragDx / pxPerMs).toLong().coerceAtLeast(0L))
+                            }
+                            dragDx = 0f
+                        },
+                        onDragCancel = { dragDx = 0f },
+                    ) { change, amount ->
+                        change.consume()
+                        dragDx += amount
+                    }
+                }
+            }
+            .clickable(onClick = onSelect)
+            .padding(vertical = 2.dp)
+            .clip(RoundedCornerShape(5.dp))
+            .background(if (track.type == TimelineTrackType.Video) Color(0xFF344C78) else Color(0xFF1C6B5E))
+            .then(if (selected) Modifier.border(1.5.dp, Color.White, RoundedCornerShape(5.dp)) else Modifier),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Text(
+            placed.clip.name,
+            color = Color.White,
+            fontSize = 9.sp,
+            maxLines = 1,
+            modifier = Modifier.padding(horizontal = 4.dp),
+        )
+    }
+}
+
 /**
  * Places the item at an x position computed in the placement phase and gives it a fixed width,
  * even if that is wider than the screen (plain width() would be clamped to the screen).
@@ -332,10 +454,8 @@ private fun ClipStrip(
     modifier: Modifier,
     onClick: () -> Unit,
     onTrim: (Long, Long) -> Unit,
-    onMove: (Float) -> Unit,
 ) {
     val ctx = LocalContext.current
-    var dragOffsetPx by remember(clip.id) { mutableFloatStateOf(0f) }
     val tilePx = with(LocalDensity.current) { TileDp.toPx() }
     val tileMs = tilePx / pxPerMs
     val tileCount = ceil(widthPx / tilePx).toInt().coerceAtLeast(1)
@@ -351,22 +471,7 @@ private fun ClipStrip(
         }
     }
 
-    Box(
-        modifier.graphicsLayer { translationX = dragOffsetPx; alpha = if (dragOffsetPx == 0f) 1f else 0.82f }
-            .pointerInput(clip.id, pxPerMs) {
-                detectDragGestures(
-                    onDragEnd = {
-                        val finalOffset = dragOffsetPx
-                        dragOffsetPx = 0f
-                        if (kotlin.math.abs(finalOffset) > 12f) onMove(finalOffset)
-                    },
-                    onDragCancel = { dragOffsetPx = 0f },
-                ) { change, amount ->
-                    change.consume()
-                    dragOffsetPx += amount.x
-                }
-            }
-    ) {
+    Box(modifier) {
         Box(
             Modifier
                 .fillMaxSize()
