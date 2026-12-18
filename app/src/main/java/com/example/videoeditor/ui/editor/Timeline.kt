@@ -107,8 +107,6 @@ fun Timeline(
     onPasteClips: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var multiSelectMode by remember { mutableStateOf(false) }
-    var multiSelectedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     val density = LocalDensity.current
     val safeDpPerSecond = dpPerSecond.coerceAtLeast(0.01f)
     val pxPerMs = safeDpPerSecond * density.density / 1000f
@@ -173,7 +171,6 @@ fun Timeline(
                             startMs = startMs,
                             widthPx = widthPx,
                             selected = clip.id == selectedClipId,
-                            multiSelected = clip.id in multiSelectedIds,
                             position = position,
                             pxPerMs = pxPerMs,
                             viewportPx = viewportWidthPx,
@@ -185,13 +182,7 @@ fun Timeline(
                                 viewportWidthPx / 2f +
                                     (startMs - position.value) * pxPerMs
                             },
-                            onClick = {
-                                if (multiSelectMode) {
-                                    multiSelectedIds = if (clip.id in multiSelectedIds) {
-                                        multiSelectedIds - clip.id
-                                    } else multiSelectedIds + clip.id
-                                } else onSelectClip(clip.id)
-                            },
+                            onClick = { onSelectClip(clip.id) },
                             onMovePrimary = { delta -> onMovePrimaryClip(clip.id, delta) },
                             onTrim = { start, end ->
                                 onTrim(clip.id, start, end)
@@ -304,7 +295,6 @@ fun Timeline(
                                         placed = placed,
                                         track = track,
                                         selected = placed.clip.id == selectedClipId,
-                                        multiSelected = placed.clip.id in multiSelectedIds,
                                         startMs = placed.startMs,
                                         pxPerMs = pxPerMs,
                                         snapPoints = project.timelineTracks
@@ -325,13 +315,7 @@ fun Timeline(
                                             viewportWidthPx / 2f +
                                                 (placed.startMs - position.value) * pxPerMs
                                         },
-                                        onSelect = {
-                                            if (multiSelectMode) {
-                                                multiSelectedIds = if (placed.clip.id in multiSelectedIds) {
-                                                    multiSelectedIds - placed.clip.id
-                                                } else multiSelectedIds + placed.clip.id
-                                            } else onSelectClip(placed.clip.id)
-                                        },
+                                        onSelect = { onSelectClip(placed.clip.id) },
                                     )
                                 }
                             }
@@ -679,7 +663,6 @@ private fun TrackClipBlock(
     placed: TimelineTrackClip,
     track: TimelineTrack,
     selected: Boolean,
-    multiSelected: Boolean,
     startMs: Long,
     pxPerMs: Float,
     snapPoints: List<Long>,
@@ -756,13 +739,8 @@ private fun TrackClipBlock(
                 }
             )
             .then(
-                if (selected || multiSelected) {
-                    Modifier.border(
-                        1.5.dp,
-                        if (selected) Color.White else Color(0xFF35D6C8),
-                        RoundedCornerShape(5.dp)
-                    )
-                } else Modifier
+                if (selected) Modifier.border(1.5.dp, Color.White, RoundedCornerShape(5.dp))
+                else Modifier
             ),
         contentAlignment = Alignment.CenterStart
     ) {
@@ -866,7 +844,6 @@ private fun ClipStrip(
     startMs: Long,
     widthPx: Float,
     selected: Boolean,
-    multiSelected: Boolean,
     position: State<Long>,
     pxPerMs: Float,
     viewportPx: Float,
@@ -1038,20 +1015,12 @@ private fun ClipStrip(
             )
         }
 
-        if (selected || multiSelected) {
+        if (selected) {
             Box(
                 Modifier
                     .fillMaxSize()
-                    .border(
-                        if (selected) 2.5.dp else 2.dp,
-                        if (selected) Color(0xFF25F4EE) else Color(0xFF35D6C8),
-                        ClipShape
-                    )
-                    .background(
-                        if (selected) Color(0xFF25F4EE).copy(alpha = 0.045f)
-                        else Color.Transparent,
-                        ClipShape
-                    )
+                    .border(2.5.dp, Color(0xFF25F4EE), ClipShape)
+                    .background(Color(0xFF25F4EE).copy(alpha = 0.045f), ClipShape)
             )
         }
 
