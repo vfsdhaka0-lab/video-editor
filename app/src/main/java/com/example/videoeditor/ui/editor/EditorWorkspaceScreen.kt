@@ -13,6 +13,11 @@ import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.VolumeOff
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.TextFields
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -132,33 +137,42 @@ fun EditorWorkspaceScreen(onBack: () -> Unit, onAddClips: () -> Unit) {
             Box(Modifier.fillMaxWidth().weight(1f)) {
                 Row(Modifier.fillMaxSize()) {
                     Column(
-                        Modifier.width(112.dp).fillMaxHeight().padding(start = 8.dp, end = 4.dp),
+                        Modifier.width(112.dp).fillMaxHeight().padding(start = 7.dp, end = 3.dp),
                         verticalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
-                        Row(Modifier.weight(1.55f), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text("◖))", color = EditorMuted, fontSize = 17.sp)
-                                Text("Mute clip", color = EditorMuted, fontSize = 8.sp)
+                        Row(
+                            Modifier.weight(1.55f).fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Column(
+                                Modifier.width(40.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center,
+                            ) {
+                                Icon(Icons.Default.VolumeOff, contentDescription = "Mute clip",
+                                    tint = EditorMuted, modifier = Modifier.size(23.dp))
+                                Text("Mute", color = EditorMuted, fontSize = 9.sp)
+                                Text("clip", color = EditorMuted, fontSize = 9.sp)
                             }
                             Box(
-                                Modifier.size(width = 42.dp, height = 48.dp).clip(RoundedCornerShape(6.dp))
+                                Modifier.size(width = 46.dp, height = 50.dp)
+                                    .clip(RoundedCornerShape(7.dp))
                                     .background(Color(0xFF34343A)),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Text("▱", color = Color.White, fontSize = 19.sp)
-                                Text("✎", color = Color.White, fontSize = 11.sp,
-                                    modifier = Modifier.align(Alignment.BottomEnd).padding(3.dp))
+                                Icon(Icons.Default.Image, contentDescription = "Cover",
+                                    tint = Color(0xFFB9B9C1), modifier = Modifier.size(23.dp))
+                                Icon(Icons.Default.Edit, contentDescription = "Edit cover",
+                                    tint = Color.White, modifier = Modifier.size(14.dp)
+                                        .align(Alignment.BottomEnd).padding(2.dp))
+                                Text("Cover", color = Color.White, fontSize = 8.sp,
+                                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 3.dp))
                             }
                         }
-                        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                            Text("▧", color = EditorMuted, fontSize = 20.sp)
-                        }
-                        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                            Text("♫", color = EditorMuted, fontSize = 20.sp)
-                        }
-                        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                            Text("T", color = EditorMuted, fontSize = 21.sp)
-                        }
+                        RailIconRow(Modifier.weight(1f), Icons.Default.Image, "Overlay")
+                        RailIconRow(Modifier.weight(1f), Icons.Default.MusicNote, "Audio")
+                        RailIconRow(Modifier.weight(1f), Icons.Default.TextFields, "Text")
                     }
                     Column(
                         Modifier.weight(1f).fillMaxHeight().padding(end = 5.dp),
@@ -230,6 +244,23 @@ fun EditorWorkspaceScreen(onBack: () -> Unit, onAddClips: () -> Unit) {
             }
         }
         Spacer(Modifier.height(3.dp))
+    }
+}
+
+@Composable
+private fun RailIconRow(
+    modifier: Modifier,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    description: String,
+) {
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier.size(40.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xFF25252A)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, contentDescription = description, tint = EditorMuted, modifier = Modifier.size(22.dp))
+        }
+        Spacer(Modifier.width(5.dp))
     }
 }
 
