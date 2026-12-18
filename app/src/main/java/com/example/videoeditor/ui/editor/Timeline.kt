@@ -100,6 +100,9 @@ fun Timeline(
     onToggleTimelineTrackHidden: (String, Boolean) -> Unit,
     onToggleTimelineTrackMuted: (String, Boolean) -> Unit,
     onDeleteClips: (List<String>) -> Unit,
+    onDuplicateClips: (List<String>) -> Unit,
+    onCopyClips: (List<String>) -> Unit,
+    onPasteClips: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var multiSelectMode by remember { mutableStateOf(false) }
@@ -158,6 +161,30 @@ fun Timeline(
                         fontSize = 10.sp
                     )
                     Text(
+                        "Duplicate",
+                        color = Color(0xFF35D6C8),
+                        fontSize = 10.sp,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(5.dp))
+                            .background(Color(0xFF203B3A))
+                            .clickable {
+                                onDuplicateClips(multiSelectedIds.toList())
+                                multiSelectedIds = emptySet()
+                                multiSelectMode = false
+                            }
+                            .padding(horizontal = 9.dp, vertical = 6.dp)
+                    )
+                    Text(
+                        "Copy",
+                        color = Color(0xFFBFC0C8),
+                        fontSize = 10.sp,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(5.dp))
+                            .background(Color(0xFF303037))
+                            .clickable { onCopyClips(multiSelectedIds.toList()) }
+                            .padding(horizontal = 9.dp, vertical = 6.dp)
+                    )
+                    Text(
                         "Delete selected",
                         color = Color(0xFFFF8A8A),
                         fontSize = 10.sp,
@@ -172,6 +199,16 @@ fun Timeline(
                             .padding(horizontal = 9.dp, vertical = 6.dp)
                     )
                 }
+                Text(
+                    "Paste",
+                    color = Color(0xFFBFC0C8),
+                    fontSize = 10.sp,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(5.dp))
+                        .background(Color(0xFF303037))
+                        .clickable { onPasteClips() }
+                        .padding(horizontal = 9.dp, vertical = 6.dp)
+                )
             }
 
             // Time ruler: horizontal scrubbing and pinch zoom.
