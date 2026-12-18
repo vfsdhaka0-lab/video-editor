@@ -102,8 +102,6 @@ fun ToolBar(state: EditorUiState, vm: EditorViewModel) {
                 }
                 ToolButton(Icons.Filled.ContentCopy, "Duplicate", hasClip, vm::duplicateSelected)
                 ToolButton(Icons.Filled.Delete, "Delete", hasClip, vm::deleteSelected)
-                ToolButton(Icons.Filled.ChevronLeft, "Move left", hasClip) { vm.moveSelected(-1) }
-                ToolButton(Icons.Filled.ChevronRight, "Move right", hasClip) { vm.moveSelected(1) }
             }
             HorizontalDivider(color = Color(0xFF303034), thickness = 0.5.dp)
         }
