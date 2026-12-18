@@ -309,8 +309,12 @@ private fun TopBar(
                 onClick = onExport,
                 enabled = canExport,
                 shape = RoundedCornerShape(50),
-                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 6.dp),
-            ) { Text("Export", fontWeight = FontWeight.SemiBold) }
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color(0xFF00D6C8),
+                    contentColor = Color(0xFF061313),
+                ),
+                contentPadding = PaddingValues(horizontal = 22.dp, vertical = 8.dp),
+            ) { Text("Export", fontWeight = FontWeight.Bold) }
         }
     }
 }
