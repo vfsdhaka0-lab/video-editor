@@ -245,19 +245,8 @@ fun EditorScreen(
                     onSelectAudio = { viewModel.openPanel(EditorPanel.Audio) },
                     onTrim = viewModel::setTrim,
                     onAddClips = onAddClips,
-                    onAddVideoTrack = { viewModel.addTimelineTrack(TimelineTrackType.Video) },
-                    onAddAudioTrack = { viewModel.addTimelineTrack(TimelineTrackType.Audio) },
-                    onAddSelectedClipToTrack = viewModel::copySelectedClipToTrack,
                     onMoveTimelineClip = viewModel::moveTimelineClip,
                     onMovePrimaryClip = viewModel::movePrimaryClip,
-                    onRemoveTimelineTrack = viewModel::removeTimelineTrack,
-                    onToggleTimelineTrackLock = viewModel::setTimelineTrackLocked,
-                    onToggleTimelineTrackHidden = viewModel::setTimelineTrackHidden,
-                    onToggleTimelineTrackMuted = viewModel::setTimelineTrackMuted,
-                    onDeleteClips = viewModel::deleteClips,
-                    onDuplicateClips = viewModel::duplicateClips,
-                    onCopyClips = viewModel::copyClips,
-                    onPasteClips = viewModel::pasteClips,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(timelineHeight)
