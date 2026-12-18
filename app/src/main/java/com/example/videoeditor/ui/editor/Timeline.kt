@@ -778,7 +778,7 @@ private fun ClipStrip(
                 .clickable(onClick = onClick)
                 .pointerInput(clip.id, widthPx) {
                     var dragDistance = 0f
-                    detectDragGestures(
+                    detectHorizontalDragGestures(
                         onDragStart = { dragDistance = 0f },
                         onDragEnd = {
                             val delta = (dragDistance / widthPx.coerceAtLeast(1f)).roundToInt()
@@ -786,7 +786,7 @@ private fun ClipStrip(
                         },
                         onDragCancel = { dragDistance = 0f },
                     ) { change, dragAmount ->
-                        dragDistance += dragAmount.x
+                        dragDistance += dragAmount
                         change.consume()
                     }
                 }
