@@ -56,6 +56,13 @@ fun EditorWorkspaceScreen(onBack: () -> Unit, onAddClips: () -> Unit) {
                 Icon(Icons.Default.Close, "Close editor", tint = Color.White)
             }
             Spacer(Modifier.weight(1f))
+            Box(
+                Modifier.height(38.dp).clip(RoundedCornerShape(9.dp))
+                    .background(Color(0xFF24242A)).clickable { }
+                    .padding(horizontal = 11.dp),
+                contentAlignment = Alignment.Center,
+            ) { Text("Export settings", color = Color.White, fontSize = 12.sp) }
+            Spacer(Modifier.width(8.dp))
             Button(
                 onClick = {},
                 colors = ButtonDefaults.buttonColors(containerColor = EditorAccent, contentColor = Color.Black),
@@ -100,7 +107,6 @@ fun EditorWorkspaceScreen(onBack: () -> Unit, onAddClips: () -> Unit) {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(17.dp),
                 ) {
-                    Text("▢", color = Color.White, fontSize = 19.sp)
                     Icon(Icons.AutoMirrored.Filled.Undo, "Undo", tint = Color.White, modifier = Modifier.size(22.dp))
                     Icon(Icons.AutoMirrored.Filled.Redo, "Redo", tint = EditorMuted, modifier = Modifier.size(22.dp))
                 }
@@ -126,21 +132,32 @@ fun EditorWorkspaceScreen(onBack: () -> Unit, onAddClips: () -> Unit) {
             Box(Modifier.fillMaxWidth().weight(1f)) {
                 Row(Modifier.fillMaxSize()) {
                     Column(
-                        Modifier.width(76.dp).fillMaxHeight().padding(start = 12.dp, end = 7.dp),
+                        Modifier.width(112.dp).fillMaxHeight().padding(start = 8.dp, end = 4.dp),
                         verticalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
-                        Row(Modifier.weight(1.55f), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text("◖))", color = EditorMuted, fontSize = 15.sp)
-                            Text("Cover", color = EditorMuted, fontSize = 10.sp)
+                        Row(Modifier.weight(1.55f), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text("◖))", color = EditorMuted, fontSize = 17.sp)
+                                Text("Mute clip", color = EditorMuted, fontSize = 8.sp)
+                            }
+                            Box(
+                                Modifier.size(width = 42.dp, height = 48.dp).clip(RoundedCornerShape(6.dp))
+                                    .background(Color(0xFF34343A)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text("▱", color = Color.White, fontSize = 19.sp)
+                                Text("✎", color = Color.White, fontSize = 11.sp,
+                                    modifier = Modifier.align(Alignment.BottomEnd).padding(3.dp))
+                            }
                         }
                         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                            Text("▧", color = EditorMuted, fontSize = 17.sp)
+                            Text("▧", color = EditorMuted, fontSize = 20.sp)
                         }
                         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                            Text("♫", color = EditorMuted, fontSize = 17.sp)
+                            Text("♫", color = EditorMuted, fontSize = 20.sp)
                         }
                         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                            Text("T", color = EditorMuted, fontSize = 18.sp)
+                            Text("T", color = EditorMuted, fontSize = 21.sp)
                         }
                     }
                     Column(
@@ -223,16 +240,18 @@ private fun TimelineLaneFromPlayhead(
     title: String,
     onClick: () -> Unit,
 ) {
-    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        // Leave the leading half empty so every lane begins at the centered playhead.
-        Spacer(Modifier.fillMaxWidth(0.44f))
-        Box(
-            Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(4.dp))
-                .background(color).clickable(onClick = onClick),
-            contentAlignment = Alignment.CenterStart,
-        ) {
-            Text(title, color = Color.White, fontSize = 10.sp, maxLines = 1,
-                modifier = Modifier.padding(horizontal = 7.dp))
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+            // Calculate the leading space from the left control rail so clips meet the centered playhead.
+            Spacer(Modifier.width(((maxWidth - 107.dp) / 2).coerceAtLeast(0.dp)))
+            Box(
+                Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(4.dp))
+                    .background(color).clickable(onClick = onClick),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                Text(title, color = Color.White, fontSize = 10.sp, maxLines = 1,
+                    modifier = Modifier.padding(horizontal = 7.dp))
+            }
         }
     }
 }
