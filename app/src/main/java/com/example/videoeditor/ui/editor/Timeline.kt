@@ -720,12 +720,12 @@ fun Timeline(
                                 .fillMaxSize()
                                 .padding(vertical = 1.dp)
                                 .clip(RoundedCornerShape(4.dp))
-                                .background(Color(0xFF1C6B5E))
+                                .background(Color(0xFF16483F))
                                 .then(
                                     if (musicSelected) {
                                         Modifier.border(
                                             1.5.dp,
-                                            Color.White,
+                                            Color(0xFF25F4EE),
                                             RoundedCornerShape(4.dp)
                                         )
                                     } else {
@@ -735,12 +735,39 @@ fun Timeline(
                                 .clickable(onClick = onSelectAudio),
                             contentAlignment = Alignment.CenterStart
                         ) {
+                            // A compact waveform-style overview keeps the music lane readable
+                            // at every zoom level. These bars are a visual guide, not decoded audio.
+                            Row(
+                                Modifier
+                                    .fillMaxSize()
+                                    .padding(horizontal = 3.dp, vertical = 3.dp),
+                                horizontalArrangement = Arrangement.SpaceEvenly,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                repeat(48) { index ->
+                                    val level = (
+                                        kotlin.math.abs(
+                                            kotlin.math.sin(index * 0.73) *
+                                                kotlin.math.cos(index * 0.19)
+                                        ) * 0.72 + 0.18
+                                    ).toFloat()
+                                    Box(
+                                        Modifier
+                                            .width(2.dp)
+                                            .fillMaxHeight(level)
+                                            .clip(RoundedCornerShape(2.dp))
+                                            .background(Color(0xFF63D8B9).copy(alpha = 0.72f))
+                                    )
+                                }
+                            }
                             Text(
                                 "♪ ${music.name}",
                                 color = Color.White,
                                 fontSize = 10.sp,
                                 maxLines = 1,
-                                modifier = Modifier.padding(horizontal = 4.dp)
+                                modifier = Modifier
+                                    .padding(horizontal = 4.dp)
+                                    .background(Color(0xB016483F), RoundedCornerShape(3.dp))
                             )
                         }
                     }
