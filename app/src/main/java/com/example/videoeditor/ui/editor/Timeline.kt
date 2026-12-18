@@ -971,7 +971,7 @@ private fun ClipStrip(
     val context = LocalContext.current
     val density = LocalDensity.current
     var dragDx by remember(clip.id, startMs) { mutableFloatStateOf(0f) }
-    var snapGuideDx by remember(clip.id, startMs) { mutableFloatStateOf<Float?>(null) }
+    var snapGuideDx by remember(clip.id, startMs) { mutableStateOf<Float?>(null) }
 
     val tilePx = with(density) { TileDp.toPx() }
     val tileMs = tilePx / pxPerMs
