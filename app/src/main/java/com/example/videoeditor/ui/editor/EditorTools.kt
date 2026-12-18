@@ -547,7 +547,6 @@ private fun TextEditPanel(item: TextItem, vm: EditorViewModel) {
                 }
             }
             1 -> {
-                Text("Templates", fontSize = 12.sp, color = Color(0xFFB5B5BC))
                 ChipRow {
                     TextPresets.forEach { pr ->
                         FilterChip(
@@ -648,7 +647,6 @@ private fun swatch(f: FilterPreset): List<Color> = when (f) {
 
 @Composable
 private fun FilterPanel(current: FilterPreset, vm: EditorViewModel) {
-    Spacer(Modifier.height(6.dp))
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         FilterPreset.entries.forEach { f ->
             Column(
