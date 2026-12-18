@@ -624,23 +624,6 @@ fun Timeline(
  * Locked tracks cannot be moved.
  */
 @Composable
-private fun TrackHeaderAction(
-    label: String,
-    active: Boolean,
-    onClick: () -> Unit,
-) {
-    Text(
-        label,
-        color = if (active) Color(0xFF25F4EE) else Color(0xFF9A9AA0),
-        fontSize = 9.sp,
-        modifier = Modifier
-            .clip(RoundedCornerShape(4.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 3.dp, vertical = 4.dp)
-    )
-}
-
-@Composable
 private fun TrackClipBlock(
     placed: TimelineTrackClip,
     track: TimelineTrack,
