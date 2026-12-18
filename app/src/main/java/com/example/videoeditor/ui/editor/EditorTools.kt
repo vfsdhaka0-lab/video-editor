@@ -588,30 +588,10 @@ private fun TextEditPanel(item: TextItem, totalMs: Long, vm: EditorViewModel) {
                 }
             }
             3 -> {
-                Text("Styles", fontSize = 12.sp, color = Color(0xFFB5B5BC))
-                ChipRow {
-                    TextPresets.forEach { pr ->
-                        FilterChip(
-                            selected = false,
-                            onClick = {
-                                vm.editText(item.id) {
-                                    it.copy(colorArgb = pr.color, backgroundArgb = pr.background, bold = pr.bold, italic = pr.italic, font = pr.font)
-                                }
-                            },
-                            label = { Text(pr.name) },
-                        )
-                    }
-                }
                 Text("Colour", fontSize = 12.sp, color = Color(0xFFB5B5BC))
                 ChipRow {
                     TextPalette.forEach { argb ->
                         ColorDot(argb, argb == item.colorArgb) { vm.editText(item.id) { it.copy(colorArgb = argb) } }
-                    }
-                }
-                Text("Background", fontSize = 12.sp, color = Color(0xFFB5B5BC))
-                ChipRow {
-                    BackgroundPalette.forEach { argb ->
-                        ColorDot(argb, argb == item.backgroundArgb) { vm.editText(item.id) { it.copy(backgroundArgb = argb) } }
                     }
                 }
                 ChipRow {
@@ -658,7 +638,6 @@ private fun TextEditPanel(item: TextItem, totalMs: Long, vm: EditorViewModel) {
                 }
             }
             5 -> {
-                Text("Bubble background", fontSize = 12.sp, color = Color(0xFFB5B5BC))
                 ChipRow {
                     BackgroundPalette.forEach { argb ->
                         ColorDot(argb, argb == item.backgroundArgb) {
