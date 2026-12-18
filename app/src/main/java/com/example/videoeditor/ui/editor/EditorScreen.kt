@@ -65,7 +65,6 @@ import com.example.videoeditor.domain.model.ExportState
 import com.example.videoeditor.domain.model.StickerItem
 import com.example.videoeditor.domain.model.TextAnim
 import com.example.videoeditor.domain.model.TextItem
-import com.example.videoeditor.domain.model.TimelineTrackType
 import com.example.videoeditor.editor.StickerBitmapRenderer
 import com.example.videoeditor.editor.TextBitmapRenderer
 import com.example.videoeditor.ui.common.formatDuration
