@@ -26,7 +26,6 @@ import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Save
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -175,7 +174,6 @@ fun EditorScreen(
                     canExport = state.project.clips.isNotEmpty(),
                     exportPercent = if (state.showExportDialog) null else exportPercent,
                     onClose = leave,
-                    onSave = { viewModel.saveNow(manual = true) },
                     onToggleResolution = {
                         val all = ExportResolution.entries
                         viewModel.setResolution(all[(all.indexOf(state.resolution) + 1) % all.size])
@@ -296,7 +294,6 @@ private fun TopBar(
     canExport: Boolean,
     exportPercent: Int?,
     onClose: () -> Unit,
-    onSave: () -> Unit,
     onToggleResolution: () -> Unit,
     onExport: () -> Unit,
 ) {
@@ -305,7 +302,6 @@ private fun TopBar(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconButton(onClick = onClose) { Icon(Icons.Filled.Close, contentDescription = "Close") }
-        IconButton(onClick = onSave, enabled = canExport) { Icon(Icons.Filled.Save, contentDescription = "Save project") }
         Spacer(Modifier.weight(1f))
         if (exportPercent != null) {
             // An export is running in the background: tap to see it.
