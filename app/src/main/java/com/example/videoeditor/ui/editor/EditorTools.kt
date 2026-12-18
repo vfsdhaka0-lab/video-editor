@@ -405,10 +405,6 @@ private fun CaptionsPanel(state: EditorUiState, vm: EditorViewModel) {
         uri?.let { vm.importCaptions(it.toString()) }
     }
     val count = state.project.texts.count { it.isCaption }
-    Text(
-        fontSize = 13.sp,
-    )
-    Spacer(Modifier.height(6.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         Button(onClick = { picker.launch(arrayOf("*/*")) }) { Text("Import .srt file") }
         if (count > 0) OutlinedButton(onClick = vm::removeCaptions) { Text("Remove all") }
