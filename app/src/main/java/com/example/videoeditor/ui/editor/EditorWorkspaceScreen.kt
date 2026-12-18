@@ -55,19 +55,7 @@ fun EditorWorkspaceScreen(onBack: () -> Unit, onAddClips: () -> Unit) {
             IconButton(onClick = onBack, modifier = Modifier.size(42.dp)) {
                 Icon(Icons.Default.Close, "Close editor", tint = Color.White)
             }
-            Text("⌕", color = Color.LightGray, fontSize = 30.sp, modifier = Modifier.padding(start = 5.dp))
             Spacer(Modifier.weight(1f))
-            Box(
-                Modifier.size(42.dp).clip(RoundedCornerShape(9.dp)).background(Color(0xFF24232B)),
-                contentAlignment = Alignment.Center,
-            ) { Text("◆", color = Color(0xFFB79BFF), fontSize = 17.sp) }
-            Spacer(Modifier.width(8.dp))
-            Box(
-                Modifier.height(38.dp).clip(RoundedCornerShape(9.dp)).background(Color(0xFF24242A))
-                    .clickable { },
-                contentAlignment = Alignment.Center,
-            ) { Text("AI UHD ⌄", color = Color.White, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 12.dp)) }
-            Spacer(Modifier.width(8.dp))
             Button(
                 onClick = {},
                 colors = ButtonDefaults.buttonColors(containerColor = EditorAccent, contentColor = Color.Black),
@@ -159,22 +147,10 @@ fun EditorWorkspaceScreen(onBack: () -> Unit, onAddClips: () -> Unit) {
                         Modifier.weight(1f).fillMaxHeight().padding(end = 5.dp),
                         verticalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
-                        TimelineLane(
-                            Modifier.weight(1.55f), Color(0xFF35353A), "▶  Main video clips",
-                            "Primary video thumbnails", onAddClips
-                        )
-                        TimelineLane(
-                            Modifier.weight(1f), Color(0xFF34343A), "▧  Overlay clips",
-                            "Overlay video thumbnails", onAddClips
-                        )
-                        TimelineLane(
-                            Modifier.weight(1f), Color(0xFF087D91), "♫  Audio waveform",
-                            "Audio waveform", onAddClips
-                        )
-                        TimelineLane(
-                            Modifier.weight(1f), Color(0xFFB66A08), "T  Text",
-                            "Text clips", onAddClips
-                        )
+                        TimelineLaneFromPlayhead(Modifier.weight(1.55f), Color(0xFF35353A), "▶  Main video clips", onAddClips)
+                        TimelineLaneFromPlayhead(Modifier.weight(1f), Color(0xFF34343A), "▧  Overlay clips", onAddClips)
+                        TimelineLaneFromPlayhead(Modifier.weight(1f), Color(0xFF087D91), "♫  Audio waveform", onAddClips)
+                        TimelineLaneFromPlayhead(Modifier.weight(1f), Color(0xFFB66A08), "T  Text", onAddClips)
                     }
                 }
                 // Fixed centered playhead, as in the supplied reference.
@@ -241,24 +217,22 @@ fun EditorWorkspaceScreen(onBack: () -> Unit, onAddClips: () -> Unit) {
 }
 
 @Composable
-private fun TimelineLane(
+private fun TimelineLaneFromPlayhead(
     modifier: Modifier,
     color: Color,
     title: String,
-    description: String,
     onClick: () -> Unit,
 ) {
-    Box(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp))
-            .background(color).clickable(onClick = onClick),
-        contentAlignment = Alignment.CenterStart,
-    ) {
-        Text(
-            title,
-            color = Color.White,
-            fontSize = 10.sp,
-            maxLines = 1,
-            modifier = Modifier.padding(horizontal = 7.dp),
-        )
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        // Leave the leading half empty so every lane begins at the centered playhead.
+        Spacer(Modifier.fillMaxWidth(0.44f))
+        Box(
+            Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(4.dp))
+                .background(color).clickable(onClick = onClick),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            Text(title, color = Color.White, fontSize = 10.sp, maxLines = 1,
+                modifier = Modifier.padding(horizontal = 7.dp))
+        }
     }
 }
