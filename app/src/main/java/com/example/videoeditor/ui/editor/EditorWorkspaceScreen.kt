@@ -24,9 +24,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 private val EditorBlack = Color(0xFF08080A)
-private val EditorPanel = Color(0xFF17171B)
+private val EditorPanel = Color(0xFF19191D)
 private val EditorMuted = Color(0xFF92929B)
-private val EditorAccent = Color(0xFF24D6C5)
+private val EditorAccent = Color(0xFF08C9D5)
 private val EditorTrack = Color(0xFF29292F)
 
 private data class EditorTool(val label: String, val glyph: String, val actions: List<String>)
@@ -35,10 +35,10 @@ private val editorTools = listOf(
     EditorTool("Edit", "✂", listOf("Split", "Speed", "Animation", "Delete")),
     EditorTool("Audio", "♫", listOf("Sounds", "Extract", "Voiceover", "Effects")),
     EditorTool("Text", "T", listOf("Add text", "Text templates", "Auto captions")),
-    EditorTool("Effects", "✦", listOf("Video effects", "Body effects", "Transitions")),
+    EditorTool("Effects", "✧", listOf("Video effects", "Body effects", "Transitions")),
     EditorTool("Overlay", "▧", listOf("Add overlay", "Stock videos")),
-    EditorTool("Captions", "CC", listOf("Auto captions", "Manual captions")),
-    EditorTool("Adjust", "☷", listOf("Color", "Light", "HSL", "Curves")),
+    EditorTool("Captions", "▤", listOf("Auto captions", "Manual captions")),
+    EditorTool("Filters", "◐", listOf("Filters", "Adjust")),
 )
 
 @Composable
@@ -46,142 +46,150 @@ fun EditorWorkspaceScreen(onBack: () -> Unit, onAddClips: () -> Unit) {
     var selectedTool by remember { mutableStateOf(-1) }
     var isPlaying by remember { mutableStateOf(false) }
 
-    Column(
-        Modifier.fillMaxSize().background(EditorBlack).statusBarsPadding()
-    ) {
-        // Compact CapCut-style project bar.
+    Column(Modifier.fillMaxSize().background(EditorBlack).statusBarsPadding()) {
+        // CapCut reference top bar.
         Row(
             Modifier.fillMaxWidth().height(50.dp).padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = onBack) {
+            IconButton(onClick = onBack, modifier = Modifier.size(42.dp)) {
                 Icon(Icons.Default.Close, "Close editor", tint = Color.White)
             }
-            IconButton(onClick = {}, enabled = false) {
-                Icon(Icons.AutoMirrored.Filled.Undo, "Undo", tint = EditorMuted)
-            }
-            IconButton(onClick = {}, enabled = false) {
-                Icon(Icons.AutoMirrored.Filled.Redo, "Redo", tint = EditorMuted)
-            }
+            Text("⌕", color = Color.LightGray, fontSize = 30.sp, modifier = Modifier.padding(start = 5.dp))
             Spacer(Modifier.weight(1f))
-            Text("720P", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.width(12.dp))
+            Box(
+                Modifier.size(42.dp).clip(RoundedCornerShape(9.dp)).background(Color(0xFF24232B)),
+                contentAlignment = Alignment.Center,
+            ) { Text("◆", color = Color(0xFFB79BFF), fontSize = 17.sp) }
+            Spacer(Modifier.width(8.dp))
+            Box(
+                Modifier.height(38.dp).clip(RoundedCornerShape(9.dp)).background(Color(0xFF24242A))
+                    .clickable { },
+                contentAlignment = Alignment.Center,
+            ) { Text("AI UHD ⌄", color = Color.White, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 12.dp)) }
+            Spacer(Modifier.width(8.dp))
             Button(
                 onClick = {},
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = EditorAccent,
-                    contentColor = Color.Black,
-                ),
-                shape = RoundedCornerShape(7.dp),
-                contentPadding = PaddingValues(horizontal = 17.dp, vertical = 7.dp),
-                modifier = Modifier.height(36.dp),
-            ) {
-                Text("Export", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                colors = ButtonDefaults.buttonColors(containerColor = EditorAccent, contentColor = Color.Black),
+                shape = RoundedCornerShape(9.dp),
+                contentPadding = PaddingValues(horizontal = 15.dp, vertical = 6.dp),
+                modifier = Modifier.height(38.dp),
+            ) { Text("Export", fontSize = 14.sp, fontWeight = FontWeight.Medium) }
+        }
+
+        // Preview occupies the same dominant upper region as the supplied CapCut screenshot.
+        Column(Modifier.fillMaxWidth().weight(0.60f).background(EditorBlack)) {
+            Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                Box(
+                    Modifier.fillMaxHeight(0.96f).aspectRatio(9f / 16f)
+                        .clip(RoundedCornerShape(1.dp))
+                        .background(Color(0xFF17171B))
+                        .border(1.dp, Color(0xFF29292F)),
+                    contentAlignment = Alignment.Center,
+                ) { Text("Preview", color = Color(0xFF777780), fontSize = 13.sp) }
+            }
+            // The play control is anchored to the exact horizontal center, independent of side controls.
+            Box(Modifier.fillMaxWidth().height(46.dp)) {
+                Row(
+                    Modifier.align(Alignment.CenterStart).padding(start = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("⛶", color = Color.White, fontSize = 21.sp)
+                }
+                IconButton(
+                    onClick = { isPlaying = !isPlaying },
+                    modifier = Modifier.align(Alignment.Center).size(42.dp),
+                ) {
+                    Icon(
+                        if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                        contentDescription = if (isPlaying) "Pause" else "Play",
+                        tint = Color.White,
+                        modifier = Modifier.size(31.dp),
+                    )
+                }
+                Row(
+                    Modifier.align(Alignment.CenterEnd).padding(end = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(17.dp),
+                ) {
+                    Text("▢", color = Color.White, fontSize = 19.sp)
+                    Icon(Icons.AutoMirrored.Filled.Undo, "Undo", tint = Color.White, modifier = Modifier.size(22.dp))
+                    Icon(Icons.AutoMirrored.Filled.Redo, "Redo", tint = EditorMuted, modifier = Modifier.size(22.dp))
+                }
             }
         }
 
-        // Preview stage: portrait canvas centered in the available dark stage.
-        Box(
-            Modifier.fillMaxWidth().weight(0.42f).background(EditorBlack),
-            contentAlignment = Alignment.Center,
-        ) {
-            BoxWithConstraints(
-                Modifier.fillMaxHeight(0.94f).aspectRatio(9f / 16f)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(Color(0xFF17171B))
-                    .border(1.dp, Color(0xFF303036), RoundedCornerShape(2.dp)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text("Preview", color = Color(0xFF777780), fontSize = 13.sp)
-            }
-        }
-
-        // Playback and timecode row.
-        Row(
-            Modifier.fillMaxWidth().height(42.dp).padding(horizontal = 18.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text("00:00:00", color = Color.White, fontSize = 12.sp)
-            Text("  /  00:00:00", color = EditorMuted, fontSize = 12.sp)
-            Spacer(Modifier.weight(1f))
-            IconButton(onClick = { isPlaying = !isPlaying }, modifier = Modifier.size(38.dp)) {
-                Icon(
-                    if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                    contentDescription = if (isPlaying) "Pause" else "Play",
-                    tint = Color.White,
-                    modifier = Modifier.size(28.dp),
-                )
-            }
-            Spacer(Modifier.weight(1f))
-            Text("Fit", color = EditorMuted, fontSize = 12.sp)
-        }
-
-        // Timeline surface with ruler, video lane and supporting tracks.
+        // Timeline: fixed left control rail, then video, overlay, audio, and Text last.
         Column(
-            Modifier.fillMaxWidth().weight(0.43f).background(EditorPanel)
-                .padding(top = 10.dp, bottom = 8.dp)
+            Modifier.fillMaxWidth().weight(0.34f).background(EditorPanel)
+                .padding(top = 7.dp, bottom = 5.dp)
         ) {
             Row(
-                Modifier.fillMaxWidth().padding(start = 12.dp, end = 14.dp, bottom = 8.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                Modifier.fillMaxWidth().height(25.dp).padding(start = 14.dp, end = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                listOf("00:00", "00:02", "00:04", "00:06", "00:08").forEach {
-                    Text(it, color = EditorMuted, fontSize = 10.sp)
+                Text("00:00 / 00:17", color = Color.White, fontSize = 10.sp, modifier = Modifier.width(88.dp))
+                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.SpaceBetween) {
+                    listOf("00:00", "00:01", "00:02", "00:03", "00:04").forEach {
+                        Text(it, color = EditorMuted, fontSize = 10.sp)
+                    }
                 }
             }
             Box(Modifier.fillMaxWidth().weight(1f)) {
-                Column(
-                    Modifier.fillMaxWidth().padding(start = 12.dp, end = 10.dp, top = 4.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("▣", color = EditorMuted, fontSize = 15.sp, modifier = Modifier.width(24.dp))
-                        Box(
-                            Modifier.weight(1f).height(54.dp).clip(RoundedCornerShape(5.dp))
-                                .background(EditorTrack).clickable(onClick = onAddClips),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text("＋  Add video", color = Color.White, fontSize = 12.sp)
+                Row(Modifier.fillMaxSize()) {
+                    Column(
+                        Modifier.width(76.dp).fillMaxHeight().padding(start = 12.dp, end = 7.dp),
+                        verticalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        Row(Modifier.weight(1.55f), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text("◖))", color = EditorMuted, fontSize = 15.sp)
+                            Text("Cover", color = EditorMuted, fontSize = 10.sp)
+                        }
+                        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                            Text("▧", color = EditorMuted, fontSize = 17.sp)
+                        }
+                        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                            Text("♫", color = EditorMuted, fontSize = 17.sp)
+                        }
+                        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                            Text("T", color = EditorMuted, fontSize = 18.sp)
                         }
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("T", color = EditorMuted, fontSize = 14.sp, modifier = Modifier.width(24.dp))
-                        Box(
-                            Modifier.weight(0.72f).height(27.dp).clip(RoundedCornerShape(4.dp))
-                                .background(Color(0xFF55459A)),
-                            contentAlignment = Alignment.CenterStart,
-                        ) { Text("Text", color = Color.White, fontSize = 10.sp, modifier = Modifier.padding(start = 8.dp)) }
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("♫", color = EditorMuted, fontSize = 15.sp, modifier = Modifier.width(24.dp))
-                        Box(
-                            Modifier.weight(0.88f).height(27.dp).clip(RoundedCornerShape(4.dp))
-                                .background(Color(0xFF245C78)),
-                            contentAlignment = Alignment.CenterStart,
-                        ) { Text("Audio", color = Color.White, fontSize = 10.sp, modifier = Modifier.padding(start = 8.dp)) }
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("▧", color = EditorMuted, fontSize = 14.sp, modifier = Modifier.width(24.dp))
-                        Box(
-                            Modifier.weight(0.55f).height(27.dp).clip(RoundedCornerShape(4.dp))
-                                .background(Color(0xFF39704D)),
-                            contentAlignment = Alignment.CenterStart,
-                        ) { Text("Overlay", color = Color.White, fontSize = 10.sp, modifier = Modifier.padding(start = 8.dp)) }
+                    Column(
+                        Modifier.weight(1f).fillMaxHeight().padding(end = 5.dp),
+                        verticalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        TimelineLane(
+                            Modifier.weight(1.55f), Color(0xFF35353A), "▶  Main video clips",
+                            "Primary video thumbnails", onAddClips
+                        )
+                        TimelineLane(
+                            Modifier.weight(1f), Color(0xFF34343A), "▧  Overlay clips",
+                            "Overlay video thumbnails", onAddClips
+                        )
+                        TimelineLane(
+                            Modifier.weight(1f), Color(0xFF087D91), "♫  Audio waveform",
+                            "Audio waveform", onAddClips
+                        )
+                        TimelineLane(
+                            Modifier.weight(1f), Color(0xFFB66A08), "T  Text",
+                            "Text clips", onAddClips
+                        )
                     }
                 }
+                // Fixed centered playhead, as in the supplied reference.
                 Box(
-                    Modifier.align(Alignment.TopCenter).padding(top = 0.dp)
-                        .fillMaxHeight().width(1.dp).background(Color.White.copy(alpha = 0.9f))
+                    Modifier.align(Alignment.TopCenter).fillMaxHeight().width(1.5.dp)
+                        .background(Color.White)
                 )
             }
         }
 
-        // Contextual tool tray appears above the persistent bottom dock.
         if (selectedTool >= 0) {
             val tool = editorTools[selectedTool]
             Column(
                 Modifier.fillMaxWidth().background(Color(0xFF202025))
-                    .padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 12.dp),
+                    .padding(horizontal = 14.dp, vertical = 9.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(tool.label, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
@@ -189,19 +197,16 @@ fun EditorWorkspaceScreen(onBack: () -> Unit, onAddClips: () -> Unit) {
                     Text("Done", color = EditorAccent, fontSize = 12.sp,
                         modifier = Modifier.clickable { selectedTool = -1 }.padding(4.dp))
                 }
-                Spacer(Modifier.height(10.dp))
-                Row(
-                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(9.dp),
-                ) {
+                Spacer(Modifier.height(8.dp))
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                     tool.actions.forEach { action ->
                         Column(
                             Modifier.width(70.dp).clip(RoundedCornerShape(7.dp))
-                                .background(Color(0xFF303037)).padding(vertical = 10.dp, horizontal = 5.dp),
+                                .background(Color(0xFF303037)).padding(vertical = 9.dp, horizontal = 5.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             Text(action.take(1), color = Color.White, fontSize = 18.sp)
-                            Spacer(Modifier.height(5.dp))
+                            Spacer(Modifier.height(4.dp))
                             Text(action, color = Color.White, fontSize = 10.sp, maxLines = 1)
                         }
                     }
@@ -209,35 +214,51 @@ fun EditorWorkspaceScreen(onBack: () -> Unit, onAddClips: () -> Unit) {
             }
         }
 
-        // Persistent CapCut-style bottom category dock.
         Row(
-            Modifier.fillMaxWidth().height(70.dp).background(Color(0xFF101014))
-                .horizontalScroll(rememberScrollState()).padding(horizontal = 5.dp),
+            Modifier.fillMaxWidth().height(69.dp).background(Color(0xFF101014))
+                .horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceEvenly,
         ) {
             editorTools.forEachIndexed { index, tool ->
                 val active = selectedTool == index
                 Column(
-                    Modifier.width(67.dp).fillMaxHeight()
-                        .clickable {
-                            if (index == 0 && selectedTool == 0) onAddClips()
-                            else selectedTool = if (active) -1 else index
-                        },
+                    Modifier.width(67.dp).fillMaxHeight().clickable {
+                        if (index == 0 && selectedTool == 0) onAddClips()
+                        else selectedTool = if (active) -1 else index
+                    },
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
-                    Text(tool.glyph, color = if (active) EditorAccent else Color.White, fontSize = 20.sp)
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        tool.label,
-                        color = if (active) EditorAccent else Color.White,
-                        fontSize = 10.sp,
-                        maxLines = 1,
-                    )
+                    Text(tool.glyph, color = if (active) EditorAccent else Color.White, fontSize = 21.sp)
+                    Spacer(Modifier.height(3.dp))
+                    Text(tool.label, color = if (active) EditorAccent else Color.White, fontSize = 10.sp, maxLines = 1)
                 }
             }
         }
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(3.dp))
+    }
+}
+
+@Composable
+private fun TimelineLane(
+    modifier: Modifier,
+    color: Color,
+    title: String,
+    description: String,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp))
+            .background(color).clickable(onClick = onClick),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Text(
+            title,
+            color = Color.White,
+            fontSize = 10.sp,
+            maxLines = 1,
+            modifier = Modifier.padding(horizontal = 7.dp),
+        )
     }
 }
