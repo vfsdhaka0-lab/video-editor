@@ -311,16 +311,13 @@ private fun TransformPanel(clip: Clip, vm: EditorViewModel) {
         }
         TextButton(onClick = vm::resetTransform) { Text("Reset") }
     }
-    Text("Rotation ${clip.rotation}° clockwise", fontSize = 12.sp, color = Color(0xFFB5B5BC))
-    Text("Zoom ${String.format(Locale.ROOT, "%.1f", zoom)}x", color = MaterialTheme.colorScheme.primary)
+    Text("Zoom", fontSize = 12.sp, color = Color(0xFFB5B5BC))
     Slider(value = zoom, onValueChange = { zoom = it }, valueRange = 1f..4f, onValueChangeFinished = { commit() })
     if (zoom > 1.001f) {
-        Text("Move left / right", fontSize = 12.sp, color = Color(0xFFB5B5BC))
+        Text("Horizontal", fontSize = 12.sp, color = Color(0xFFB5B5BC))
         Slider(value = panX, onValueChange = { panX = it }, valueRange = -1f..1f, onValueChangeFinished = { commit() })
-        Text("Move up / down", fontSize = 12.sp, color = Color(0xFFB5B5BC))
+        Text("Vertical", fontSize = 12.sp, color = Color(0xFFB5B5BC))
         Slider(value = panY, onValueChange = { panY = it }, valueRange = -1f..1f, onValueChangeFinished = { commit() })
-    } else {
-        Text("Zoom in to choose which part of the picture to keep.", fontSize = 12.sp, color = Color(0xFFB5B5BC))
     }
 }
 
