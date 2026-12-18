@@ -233,6 +233,7 @@ fun EditorScreen(
                     onAddAudioTrack = { viewModel.addTimelineTrack(TimelineTrackType.Audio) },
                     onAddSelectedClipToTrack = viewModel::copySelectedClipToTrack,
                     onMoveTimelineClip = viewModel::moveTimelineClip,
+                    onMovePrimaryClip = viewModel::movePrimaryClip,
                     onRemoveTimelineTrack = viewModel::removeTimelineTrack,
                     onToggleTimelineTrackLock = viewModel::setTimelineTrackLocked,
                     modifier = Modifier.height(176.dp),
