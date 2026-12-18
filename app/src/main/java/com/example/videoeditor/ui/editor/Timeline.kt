@@ -1130,11 +1130,19 @@ private fun TimeRuler(
             onScrubEnd
         ) {
             awaitEachGesture {
-                awaitFirstDown(requireUnconsumed = false)
+                val down = awaitFirstDown(requireUnconsumed = false)
 
                 onScrubStart()
 
                 try {
+                    // A tap seeks to the time currently underneath the finger.
+                    // The playhead remains fixed at the viewport centre.
+                    val seekDeltaMs = (
+                        size.width / 2f - down.position.x
+                    ) / safePxPerMs
+                    if (seekDeltaMs.isFinite() && seekDeltaMs != 0f) {
+                        onScrubBy(seekDeltaMs)
+                    }
                     do {
                         val event = awaitPointerEvent()
 
