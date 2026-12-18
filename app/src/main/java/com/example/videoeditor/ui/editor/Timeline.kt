@@ -86,6 +86,8 @@ fun Timeline(
     onSelectClip: (String) -> Unit,
     onSelectText: (String) -> Unit,
     onSelectSticker: (String) -> Unit,
+    onTrimText: (String, Long, Long) -> Unit,
+    onTrimSticker: (String, Long, Long) -> Unit,
     onOpenTransition: (String) -> Unit,
     onSelectAudio: () -> Unit,
     onTrim: (String, Long, Long) -> Unit,
@@ -619,8 +621,36 @@ fun Timeline(
                                     color = Color.White,
                                     fontSize = 10.sp,
                                     maxLines = 1,
-                                    modifier = Modifier.padding(horizontal = 4.dp)
+                                    modifier = Modifier.padding(horizontal = 9.dp)
                                 )
+                                if (selected) {
+                                    Box(
+                                        Modifier
+                                            .align(Alignment.CenterStart)
+                                            .width(8.dp)
+                                            .fillMaxHeight()
+                                            .background(Color(0xFFB8AFFF))
+                                            .pointerInput(textItem.id, pxPerMs) {
+                                                detectDragGestures { change, drag ->
+                                                    change.consume()
+                                                    onTrimText(textItem.id, (drag.x / pxPerMs).toLong(), 0L)
+                                                }
+                                            }
+                                    )
+                                    Box(
+                                        Modifier
+                                            .align(Alignment.CenterEnd)
+                                            .width(8.dp)
+                                            .fillMaxHeight()
+                                            .background(Color(0xFFB8AFFF))
+                                            .pointerInput(textItem.id, pxPerMs) {
+                                                detectDragGestures { change, drag ->
+                                                    change.consume()
+                                                    onTrimText(textItem.id, 0L, (drag.x / pxPerMs).toLong())
+                                                }
+                                            }
+                                    )
+                                }
                             }
                         }
                     }
@@ -686,8 +716,36 @@ fun Timeline(
                                     color = Color.White,
                                     fontSize = 11.sp,
                                     maxLines = 1,
-                                    modifier = Modifier.padding(horizontal = 4.dp)
+                                    modifier = Modifier.padding(horizontal = 9.dp)
                                 )
+                                if (selected) {
+                                    Box(
+                                        Modifier
+                                            .align(Alignment.CenterStart)
+                                            .width(8.dp)
+                                            .fillMaxHeight()
+                                            .background(Color(0xFFFFC078))
+                                            .pointerInput(sticker.id, pxPerMs) {
+                                                detectDragGestures { change, drag ->
+                                                    change.consume()
+                                                    onTrimSticker(sticker.id, (drag.x / pxPerMs).toLong(), 0L)
+                                                }
+                                            }
+                                    )
+                                    Box(
+                                        Modifier
+                                            .align(Alignment.CenterEnd)
+                                            .width(8.dp)
+                                            .fillMaxHeight()
+                                            .background(Color(0xFFFFC078))
+                                            .pointerInput(sticker.id, pxPerMs) {
+                                                detectDragGestures { change, drag ->
+                                                    change.consume()
+                                                    onTrimSticker(sticker.id, 0L, (drag.x / pxPerMs).toLong())
+                                                }
+                                            }
+                                    )
+                                }
                             }
                         }
                     }
