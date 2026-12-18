@@ -374,6 +374,9 @@ fun Timeline(
                                         selected = placed.clip.id == selectedClipId,
                                         startMs = placed.startMs,
                                         pxPerMs = pxPerMs,
+                                        snapPoints = track.clips
+                                            .filterNot { it.clip.id == placed.clip.id }
+                                            .flatMap { listOf(it.startMs, it.endMs) },
                                         modifier = Modifier.placedAt(
                                             placed.clip.outputDurationMs * pxPerMs
                                         ) {
@@ -670,6 +673,7 @@ private fun TrackClipBlock(
     selected: Boolean,
     startMs: Long,
     pxPerMs: Float,
+    snapPoints: List<Long>,
     modifier: Modifier,
     onSelect: () -> Unit,
     onMove: (Long) -> Unit,
@@ -698,10 +702,20 @@ private fun TrackClipBlock(
                     detectHorizontalDragGestures(
                         onDragEnd = {
                             if (kotlin.math.abs(dragDx) > 2f) {
-                                val newStart = (
+                                val proposedStart = (
                                     startMs + dragDx / pxPerMs
                                 ).toLong().coerceAtLeast(0L)
-                                onMove(newStart)
+                                val duration = placed.clip.outputDurationMs
+                                // Snap either clip edge to another clip's start/end
+                                // when it is within a short touch-friendly tolerance.
+                                val snapCandidates = snapPoints.flatMap { boundary ->
+                                    listOf(boundary, boundary - duration)
+                                }.filter { it >= 0L }
+                                val snappedStart = snapCandidates
+                                    .minByOrNull { kotlin.math.abs(it - proposedStart) }
+                                    ?.takeIf { kotlin.math.abs(it - proposedStart) <= 120L }
+                                    ?: proposedStart
+                                onMove(snappedStart)
                             }
                             dragDx = 0f
                         },
