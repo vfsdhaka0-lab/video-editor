@@ -173,7 +173,11 @@ fun EditorScreen(
                     resolutionLabel = state.resolution.label,
                     canExport = state.project.clips.isNotEmpty(),
                     exportPercent = if (state.showExportDialog) null else exportPercent,
+                    canUndo = state.canUndo,
+                    canRedo = state.canRedo,
                     onClose = leave,
+                    onUndo = viewModel::undo,
+                    onRedo = viewModel::redo,
                     onToggleResolution = {
                         val all = ExportResolution.entries
                         viewModel.setResolution(all[(all.indexOf(state.resolution) + 1) % all.size])
@@ -217,11 +221,7 @@ fun EditorScreen(
                     position = positionState,
                     totalMs = state.project.totalDurationMs,
                     isPlaying = state.isPlaying,
-                    canUndo = state.canUndo,
-                    canRedo = state.canRedo,
                     onPlay = viewModel::togglePlay,
-                    onUndo = viewModel::undo,
-                    onRedo = viewModel::redo,
                 )
 
                 Timeline(
@@ -293,7 +293,11 @@ private fun TopBar(
     resolutionLabel: String,
     canExport: Boolean,
     exportPercent: Int?,
+    canUndo: Boolean,
+    canRedo: Boolean,
     onClose: () -> Unit,
+    onUndo: () -> Unit,
+    onRedo: () -> Unit,
     onToggleResolution: () -> Unit,
     onExport: () -> Unit,
 ) {
@@ -302,6 +306,12 @@ private fun TopBar(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconButton(onClick = onClose) { Icon(Icons.Filled.Close, contentDescription = "Close") }
+        IconButton(onClick = onUndo, enabled = canUndo) {
+            Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = "Undo", tint = if (canUndo) Color.White else Color(0xFF5A5A60))
+        }
+        IconButton(onClick = onRedo, enabled = canRedo) {
+            Icon(Icons.AutoMirrored.Filled.Redo, contentDescription = "Redo", tint = if (canRedo) Color.White else Color(0xFF5A5A60))
+        }
         Spacer(Modifier.weight(1f))
         if (exportPercent != null) {
             // An export is running in the background: tap to see it.
@@ -611,11 +621,7 @@ private fun TransportRow(
     position: State<Long>,
     totalMs: Long,
     isPlaying: Boolean,
-    canUndo: Boolean,
-    canRedo: Boolean,
     onPlay: () -> Unit,
-    onUndo: () -> Unit,
-    onRedo: () -> Unit,
 ) {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp),
@@ -628,14 +634,7 @@ private fun TransportRow(
         ) {
             Icon(if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow, contentDescription = if (isPlaying) "Pause" else "Play")
         }
-        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End) {
-            IconButton(onClick = onUndo, enabled = canUndo) {
-                Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = "Undo", tint = if (canUndo) Color.White else Color(0xFF5A5A60))
-            }
-            IconButton(onClick = onRedo, enabled = canRedo) {
-                Icon(Icons.AutoMirrored.Filled.Redo, contentDescription = "Redo", tint = if (canRedo) Color.White else Color(0xFF5A5A60))
-            }
-        }
+        Spacer(Modifier.weight(1f))
     }
 }
 
