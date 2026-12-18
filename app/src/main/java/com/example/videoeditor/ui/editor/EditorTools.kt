@@ -95,8 +95,6 @@ fun ToolBar(state: EditorUiState, vm: EditorViewModel) {
                 ToolButton(Icons.Filled.Speed, "Speed", hasClip) { vm.openPanel(EditorPanel.Speed) }
                 ToolButton(Icons.Filled.VolumeUp, "Volume", hasClip) { vm.openPanel(EditorPanel.Volume) }
                 ToolButton(Icons.Filled.Crop, "Transform", hasClip) { vm.openPanel(EditorPanel.Transform) }
-                ToolButton(Icons.Filled.RotateRight, "Rotate", hasClip, vm::rotateSelected)
-                ToolButton(Icons.Filled.Flip, "Mirror", hasClip, vm::toggleMirrorSelected)
                 ToolButton(Icons.Filled.Delete, "Delete", hasClip, vm::deleteSelected)
             }
             HorizontalDivider(color = Color(0xFF303034), thickness = 0.5.dp)
