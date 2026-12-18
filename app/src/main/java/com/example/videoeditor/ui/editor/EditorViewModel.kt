@@ -327,6 +327,14 @@ class EditorViewModel(
         commit(TimelineOps.move(s.project, id, delta))
     }
 
+    /** Reorders a clip in the primary sequential video lane after a timeline drag. */
+    fun movePrimaryClip(clipId: String, delta: Int) {
+        if (delta == 0) return
+        val project = _state.value.project
+        if (project.clips.none { it.id == clipId }) return
+        commit(TimelineOps.move(project, clipId, delta))
+    }
+
     fun setTrim(clipId: String, startMs: Long, endMs: Long) {
         val project = _state.value.project
         val inPrimary = project.clips.any { it.id == clipId }
