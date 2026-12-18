@@ -76,7 +76,8 @@ fun ToolBar(state: EditorUiState, vm: EditorViewModel) {
     Column(
         Modifier
             .fillMaxWidth()
-            .background(Color(0xFF171719))
+            .background(Color(0xFF101014))
+            .navigationBarsPadding()
     ) {
         if (showEditTools) {
             Row(
@@ -112,27 +113,27 @@ fun ToolBar(state: EditorUiState, vm: EditorViewModel) {
             CategoryButton(Icons.Filled.ContentCut, "Edit", showEditTools) {
                 showEditTools = !showEditTools
             }
-            CategoryButton(Icons.Filled.MusicNote, "Audio") {
+            CategoryButton(Icons.Filled.MusicNote, "Audio", state.panel == EditorPanel.Audio) {
                 showEditTools = false
                 vm.openPanel(EditorPanel.Audio)
             }
-            CategoryButton(Icons.Filled.TextFields, "Text") {
+            CategoryButton(Icons.Filled.TextFields, "Text", state.panel == EditorPanel.TextEdit) {
                 showEditTools = false
                 vm.addText()
             }
-            CategoryButton(Icons.Filled.AutoAwesome, "Effects") {
+            CategoryButton(Icons.Filled.AutoAwesome, "Effects", state.panel == EditorPanel.Filter) {
                 showEditTools = false
                 vm.openPanel(EditorPanel.Filter)
             }
-            CategoryButton(Icons.Filled.EmojiEmotions, "Overlay") {
+            CategoryButton(Icons.Filled.EmojiEmotions, "Overlay", state.panel == EditorPanel.Stickers) {
                 showEditTools = false
                 vm.openPanel(EditorPanel.Stickers)
             }
-            CategoryButton(Icons.Filled.ClosedCaption, "Captions") {
+            CategoryButton(Icons.Filled.ClosedCaption, "Captions", state.panel == EditorPanel.Captions) {
                 showEditTools = false
                 vm.openPanel(EditorPanel.Captions)
             }
-            CategoryButton(Icons.Filled.Tune, "Adjust") {
+            CategoryButton(Icons.Filled.Tune, "Adjust", state.panel == EditorPanel.Adjust) {
                 showEditTools = false
                 vm.openPanel(EditorPanel.Adjust)
             }
@@ -211,12 +212,22 @@ fun ToolPanel(state: EditorUiState, vm: EditorViewModel) {
     Column(
         Modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surface)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .heightIn(max = 220.dp)
+            .verticalScroll(rememberScrollState())
+            .background(Color(0xFF1B1B20))
+            .padding(horizontal = 12.dp, vertical = 5.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(title, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-            IconButton(onClick = vm::closePanel) { Icon(Icons.Filled.Check, contentDescription = "Done") }
+            Text(
+                title,
+                color = Color.White,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 14.sp,
+                modifier = Modifier.weight(1f),
+            )
+            IconButton(onClick = vm::closePanel, modifier = Modifier.size(36.dp)) {
+                Icon(Icons.Filled.Check, contentDescription = "Done", tint = Color(0xFF25F4EE))
+            }
         }
         when (state.panel) {
             EditorPanel.Speed -> if (clip != null) SpeedPanel(clip.id, clip.speed, vm)
