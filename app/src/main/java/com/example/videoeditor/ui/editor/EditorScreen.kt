@@ -256,11 +256,12 @@ fun EditorScreen(
                         .background(Color(0xFF111115)),
                 )
 
-                if (state.panel == EditorPanel.None) {
-                    ToolBar(state, viewModel)
-                } else {
+                if (state.panel != EditorPanel.None) {
                     ToolPanel(state, viewModel)
                 }
+                // Keep the category dock visible while a tool panel is open,
+                // matching the persistent bottom navigation in mobile editors.
+                ToolBar(state, viewModel)
             }
         }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 96.dp))
