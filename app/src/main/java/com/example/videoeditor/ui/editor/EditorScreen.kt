@@ -140,13 +140,19 @@ fun EditorScreen(
         onDispose { view.keepScreenOn = false }
     }
 
-    Box(
+    BoxWithConstraints(
         Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(Color(0xFF0B0B0E))
             .systemBarsPadding()
             .imePadding()
     ) {
+        // Allocate the screen like a mobile editing workstation: compact stage,
+        // generous timeline, and a persistent tool dock.
+        val workspaceHeight = maxHeight
+        val previewStageHeight = (workspaceHeight * 0.40f).coerceIn(170.dp, 360.dp)
+        val timelineHeight = (workspaceHeight * 0.28f).coerceIn(184.dp, 248.dp)
+
         if (state.isLoading) {
             CircularProgressIndicator(Modifier.align(Alignment.Center))
         } else {
@@ -196,7 +202,9 @@ fun EditorScreen(
                     onTextTransform = viewModel::transformText,
                     onStickerPress = viewModel::beginStickerDrag,
                     onStickerTransform = viewModel::transformSticker,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(previewStageHeight),
                 )
 
                 TransportRow(
@@ -242,7 +250,10 @@ fun EditorScreen(
                     onDuplicateClips = viewModel::duplicateClips,
                     onCopyClips = viewModel::copyClips,
                     onPasteClips = viewModel::pasteClips,
-                    modifier = Modifier.height(176.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(timelineHeight)
+                        .background(Color(0xFF111115)),
                 )
 
                 if (state.panel == EditorPanel.None) {
