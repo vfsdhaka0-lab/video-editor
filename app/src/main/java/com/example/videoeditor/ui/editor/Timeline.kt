@@ -808,7 +808,8 @@ private fun TrackClipBlock(
                                     ?.takeIf { kotlin.math.abs(it - proposedStart) <= 120L }
                                     ?: proposedStart
                                 val laneStep = with(density) { 70.dp.toPx() }
-                                val targetIndex = (track.order + (dragDy / laneStep).roundToInt())
+                                val currentLaneIndex = compatibleTracks.indexOfFirst { it.id == track.id }
+                                val targetIndex = (currentLaneIndex + (dragDy / laneStep).roundToInt())
                                     .coerceIn(0, (compatibleTracks.size - 1).coerceAtLeast(0))
                                 val target = compatibleTracks.getOrNull(targetIndex)
                                 if (target != null && !target.isLocked) onMoveToTrack(target.id, snappedStart)
@@ -862,7 +863,7 @@ private fun TrackClipBlock(
         snapGuideDx?.let { guide ->
             Box(
                 Modifier
-                    .offset { IntOffset((size.width / 2f + guide).roundToInt(), 0) }
+                    .offset { IntOffset(guide.roundToInt(), 0) }
                     .width(2.dp)
                     .fillMaxHeight()
                     .background(Color(0xFF35D6C8))
