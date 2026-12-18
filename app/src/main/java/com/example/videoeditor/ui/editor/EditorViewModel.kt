@@ -313,6 +313,27 @@ class EditorViewModel(
         }
     }
 
+    /** Deletes a multi-selection in one undoable project update. */
+    fun deleteClips(clipIds: List<String>) {
+        val ids = clipIds.toSet()
+        if (ids.isEmpty()) return
+        val s = _state.value
+        val primaryIds = s.project.clips.map { it.id }.filter { it in ids }.toSet()
+        if (primaryIds.size >= s.project.clips.size) {
+            post("A project needs at least one primary video clip.")
+            return
+        }
+        var updated = s.project
+        primaryIds.forEach { id ->
+            updated = TimelineOps.delete(updated, id)
+        }
+        val secondaryIds = ids - primaryIds
+        secondaryIds.forEach { id ->
+            updated = MultiTrackTimelineOps.deleteClip(updated, id)
+        }
+        if (updated != s.project) commit(updated)
+    }
+
     fun duplicateSelected() {
         val s = _state.value
         val id = s.selectedClipId ?: return
