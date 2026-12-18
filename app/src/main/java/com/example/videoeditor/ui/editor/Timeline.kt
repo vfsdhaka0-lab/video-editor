@@ -1025,6 +1025,23 @@ private fun BoxScope.TrimHandles(
         ).toLong()
     }
 
+    // Snap trim endpoints to a 100 ms source-time grid when close enough.
+    // The threshold is deliberately small so normal fine trimming remains possible.
+    fun snappedDeltaPx(rawPx: Float, originalEndpointMs: Long): Float {
+        val rawDeltaMs = sourceMs(rawPx)
+        val proposedMs = (originalEndpointMs + rawDeltaMs)
+            .coerceIn(0L, clip.sourceDurationMs)
+        val gridMs = 100L
+        val snappedMs = (
+            ((proposedMs + gridMs / 2L) / gridMs) * gridMs
+        ).coerceIn(0L, clip.sourceDurationMs)
+        return if (kotlin.math.abs(snappedMs - proposedMs) <= 45L) {
+            ((snappedMs - originalEndpointMs) / safeSpeed * safePxPerMs)
+        } else {
+            rawPx
+        }
+    }
+
     // Dark overlay for the trimmed left region.
     if (leftDx > 0f) {
         Box(
@@ -1075,6 +1092,30 @@ private fun BoxScope.TrimHandles(
                     RoundedCornerShape(4.dp)
                 )
                 .padding(horizontal = 6.dp, vertical = 3.dp)
+        )
+    }
+
+    // Cyan alignment guides make the active trim boundary easy to see.
+    if (leftDx != 0f) {
+        Box(
+            Modifier
+                .align(Alignment.CenterStart)
+                .offset { IntOffset(leftDx.roundToInt(), 0) }
+                .width(2.dp)
+                .fillMaxHeight()
+                .zIndex(3f)
+                .background(Color(0xFF35D6C8))
+        )
+    }
+    if (rightDx != 0f) {
+        Box(
+            Modifier
+                .align(Alignment.CenterEnd)
+                .offset { IntOffset(rightDx.roundToInt(), 0) }
+                .width(2.dp)
+                .fillMaxHeight()
+                .zIndex(3f)
+                .background(Color(0xFF35D6C8))
         )
     }
 
@@ -1129,10 +1170,9 @@ private fun BoxScope.TrimHandles(
                         widthPx - minWidthPx
                     ).coerceAtLeast(minDx)
 
-                    leftDx = (leftDx + dx).coerceIn(
-                        minDx,
-                        maxDx
-                    )
+                    val rawDx = (leftDx + dx).coerceIn(minDx, maxDx)
+                    leftDx = snappedDeltaPx(rawDx, clip.trimStartMs)
+                        .coerceIn(minDx, maxDx)
                 }
             },
         contentAlignment = Alignment.CenterStart
@@ -1187,10 +1227,9 @@ private fun BoxScope.TrimHandles(
                         widthPx - minWidthPx
                     ).coerceAtMost(widthPx)
 
-                    rightDx = (rightDx + dx).coerceIn(
-                        minDx,
-                        maxDx
-                    )
+                    val rawDx = (rightDx + dx).coerceIn(minDx, maxDx)
+                    rightDx = snappedDeltaPx(rawDx, clip.trimEndMs)
+                        .coerceIn(minDx, maxDx)
                 }
             },
         contentAlignment = Alignment.CenterEnd
