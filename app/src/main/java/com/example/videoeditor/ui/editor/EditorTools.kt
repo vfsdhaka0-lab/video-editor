@@ -77,7 +77,6 @@ fun ToolBar(state: EditorUiState, vm: EditorViewModel) {
         Modifier
             .fillMaxWidth()
             .background(Color(0xFF101014))
-            .navigationBarsPadding()
     ) {
         if (showEditTools) {
             Row(
