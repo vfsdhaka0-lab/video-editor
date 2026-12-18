@@ -362,10 +362,9 @@ private fun StickerPanel(state: EditorUiState, vm: EditorViewModel) {
             }
         }
         OutlinedButton(onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
-            Text("Add a picture (photo or logo)")
+            Text("Add photo")
         }
         if (sticker != null) {
-            Text("Selected sticker", fontWeight = FontWeight.SemiBold)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Size", fontSize = 12.sp, modifier = Modifier.width(60.dp))
                 Slider(

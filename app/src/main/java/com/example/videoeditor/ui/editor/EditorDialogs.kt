@@ -70,7 +70,6 @@ fun ExportDialog(
                 ) {
                     Text("Export failed", fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
                     Text(export.message)
-                    Text("Tap Copy and send this to get it fixed.")
                 }
             }
         },

@@ -87,7 +87,7 @@ gradle wrapper --gradle-version 8.9
 ## CI
 
 `.github/workflows/android.yml` builds a debug APK on every push and pull request.
-Download it from the run's **Artifacts** section on GitHub.
+Download the **video-editor-debug-apk** artifact from the run's **Artifacts** section on GitHub. This is a debug build, not a signed production release.
 
 ## Known limitations (v1)
 
