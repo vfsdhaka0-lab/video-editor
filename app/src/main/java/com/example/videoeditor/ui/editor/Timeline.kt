@@ -260,26 +260,19 @@ fun Timeline(
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 4.dp),
+                    .padding(horizontal = 4.dp, vertical = 3.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    "＋ Video track",
-                    color = Color(0xFFB9C8FF),
-                    fontSize = 10.sp,
-                    modifier = Modifier
-                        .clickable(onClick = onAddVideoTrack)
-                        .padding(3.dp)
+                TrackActionChip(
+                    label = "+ Video track",
+                    tint = Color(0xFFB9C8FF),
+                    onClick = onAddVideoTrack
                 )
-
-                Text(
-                    "＋ Audio track",
-                    color = Color(0xFF8DD8C8),
-                    fontSize = 10.sp,
-                    modifier = Modifier
-                        .clickable(onClick = onAddAudioTrack)
-                        .padding(3.dp)
+                TrackActionChip(
+                    label = "+ Audio track",
+                    tint = Color(0xFF8DD8C8),
+                    onClick = onAddAudioTrack
                 )
             }
 
@@ -294,22 +287,28 @@ fun Timeline(
                         Row(
                             Modifier
                                 .fillMaxWidth()
-                                .height(24.dp)
-                                .padding(horizontal = 4.dp),
+                                .height(30.dp)
+                                .padding(horizontal = 4.dp)
+                                .clip(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp))
+                                .background(Color(0xFF202025))
+                                .padding(horizontal = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Text(
                                 track.name,
                                 color = Color(0xFFBFC0C8),
-                                fontSize = 10.sp
+                                fontSize = 10.sp,
+                                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold
                             )
 
                             Text(
-                                if (track.isLocked) "Unlock" else "Lock",
+                                if (track.isLocked) "🔒" else "Lock",
                                 color = Color(0xFF9A9AA0),
                                 fontSize = 9.sp,
-                                modifier = Modifier.clickable {
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .clickable {
                                     onToggleTimelineTrackLock(
                                         track.id,
                                         !track.isLocked
@@ -325,7 +324,9 @@ fun Timeline(
                                     Color(0xFFBFC0C8)
                                 },
                                 fontSize = 9.sp,
-                                modifier = Modifier.clickable(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .clickable(
                                     enabled = selectedClipId != null &&
                                         !track.isLocked
                                 ) {
@@ -409,6 +410,7 @@ fun Timeline(
                 Modifier
                     .fillMaxWidth()
                     .height(SmallTrackHeight)
+                    .background(Color(0xFF19191E))
             ) {
                 project.texts.forEach { textItem ->
                     key(textItem.id) {
@@ -469,6 +471,7 @@ fun Timeline(
                 Modifier
                     .fillMaxWidth()
                     .height(SmallTrackHeight)
+                    .background(Color(0xFF19191E))
             ) {
                 project.stickers.forEach { sticker ->
                     key(sticker.id) {
@@ -535,6 +538,7 @@ fun Timeline(
                 Modifier
                     .fillMaxWidth()
                     .height(SmallTrackHeight)
+                    .background(Color(0xFF19191E))
             ) {
                 val music = project.music
 
@@ -612,6 +616,24 @@ fun Timeline(
  * Horizontal drag is recognized separately from vertical scrolling.
  * Locked tracks cannot be moved.
  */
+@Composable
+private fun TrackActionChip(
+    label: String,
+    tint: Color,
+    onClick: () -> Unit,
+) {
+    Text(
+        label,
+        color = tint,
+        fontSize = 10.sp,
+        modifier = Modifier
+            .clip(RoundedCornerShape(6.dp))
+            .background(Color(0xFF24242A))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 9.dp, vertical = 6.dp)
+    )
+}
+
 @Composable
 private fun TrackClipBlock(
     placed: TimelineTrackClip,
