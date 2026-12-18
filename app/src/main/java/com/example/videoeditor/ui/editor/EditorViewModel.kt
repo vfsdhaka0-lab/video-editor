@@ -391,16 +391,18 @@ class EditorViewModel(
         val newIds = mutableListOf<String>()
         clipClipboard.forEach { item ->
             val copy = item.clip.copy(id = UUID.randomUUID().toString())
-            newIds += copy.id
             if (item.trackId == null) {
                 primary = primary + copy
+                newIds += copy.id
             } else {
                 val target = updated.timelineTracks.firstOrNull { it.id == item.trackId }
                 if (target != null && !target.isLocked) {
                     val relativeStart = (item.startMs - minStart).coerceAtLeast(0L)
+                    val before = updated
                     updated = MultiTrackTimelineOps.addClip(
                         updated, item.trackId, copy, _position.value + relativeStart
                     )
+                    if (updated != before) newIds += copy.id
                 }
             }
         }
