@@ -527,6 +527,15 @@ class EditorViewModel(
         textEditDirty = true
     }
 
+    fun trimText(id: String, startDeltaMs: Long, endDeltaMs: Long) {
+        editText(id) { item ->
+            val minimum = 100L
+            val start = (item.startMs + startDeltaMs).coerceAtLeast(0L)
+            val end = (item.endMs + endDeltaMs).coerceAtMost(_state.value.project.totalDurationMs)
+            if (end - start < minimum) item else item.copy(startMs = start, endMs = end)
+        }
+    }
+
     fun deleteText(id: String) {
         val p = _state.value.project
         commit(p.copy(texts = p.texts.filterNot { it.id == id }))
@@ -630,6 +639,15 @@ class EditorViewModel(
         val p = _state.value.project
         commit(p.copy(stickers = p.stickers.map { if (it.id == id) transform(it) else it }), history = !textEditDirty)
         textEditDirty = true
+    }
+
+    fun trimSticker(id: String, startDeltaMs: Long, endDeltaMs: Long) {
+        editSticker(id) { item ->
+            val minimum = 100L
+            val start = (item.startMs + startDeltaMs).coerceAtLeast(0L)
+            val end = (item.endMs + endDeltaMs).coerceAtMost(_state.value.project.totalDurationMs)
+            if (end - start < minimum) item else item.copy(startMs = start, endMs = end)
+        }
     }
 
     fun deleteSticker(id: String) {
