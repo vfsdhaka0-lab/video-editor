@@ -239,6 +239,9 @@ fun EditorScreen(
                     onToggleTimelineTrackHidden = viewModel::setTimelineTrackHidden,
                     onToggleTimelineTrackMuted = viewModel::setTimelineTrackMuted,
                     onDeleteClips = viewModel::deleteClips,
+                    onDuplicateClips = viewModel::duplicateClips,
+                    onCopyClips = viewModel::copyClips,
+                    onPasteClips = viewModel::pasteClips,
                     modifier = Modifier.height(176.dp),
                 )
 
