@@ -322,10 +322,8 @@ private fun TransformPanel(clip: Clip, vm: EditorViewModel) {
 @Composable
 private fun TransitionPanel(clip: Clip, isLast: Boolean, vm: EditorViewModel) {
     if (isLast) {
-        Text("A transition plays between two clips. Add another clip after this one to use it.", fontSize = 13.sp)
         return
     }
-    Text("From this clip into the next one. Press Play to preview it.", fontSize = 12.sp, color = Color(0xFFB5B5BC))
     Spacer(Modifier.height(6.dp))
     ChipRow {
         TransitionType.entries.forEach { t ->
@@ -352,7 +350,6 @@ private fun StickerPanel(state: EditorUiState, vm: EditorViewModel) {
         Modifier.heightIn(max = 250.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text("Tap an emoji to add it at the playhead", fontSize = 12.sp, color = Color(0xFFB5B5BC))
         StickerEmojis.chunked(10).forEach { rowEmojis ->
             Row(Modifier.horizontalScroll(rememberScrollState())) {
                 rowEmojis.forEach { e ->
@@ -398,7 +395,6 @@ private fun StickerPanel(state: EditorUiState, vm: EditorViewModel) {
                 valueRange = 0f..total,
             )
             OutlinedButton(onClick = { vm.deleteSticker(sticker.id) }) { Text("Delete sticker") }
-            Text("Pinch the sticker in the preview to resize it, twist to rotate, drag to move.", fontSize = 12.sp, color = Color(0xFFB5B5BC))
         }
     }
 }
@@ -410,10 +406,8 @@ private fun CaptionsPanel(state: EditorUiState, vm: EditorViewModel) {
     }
     val count = state.project.texts.count { it.isCaption }
     Text(
-        "Import a subtitle file (.srt). Every line becomes a text on the timeline that you can still restyle, move and edit.",
         fontSize = 13.sp,
     )
-    Text("Automatic speech-to-text captions are not included yet.", fontSize = 12.sp, color = Color(0xFFB5B5BC))
     Spacer(Modifier.height(6.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         Button(onClick = { picker.launch(arrayOf("*/*")) }) { Text("Import .srt file") }
@@ -440,7 +434,6 @@ private fun AudioPanel(state: EditorUiState, vm: EditorViewModel) {
     val music = state.project.music
     if (music == null) {
         Button(onClick = { picker.launch(arrayOf("audio/*")) }) { Text("Add music") }
-        Text("Music repeats until the video ends.", fontSize = 12.sp, color = Color(0xFFB5B5BC), modifier = Modifier.padding(top = 6.dp))
         return
     }
     var volume by remember(music.uri, state.project.musicVolume) { mutableFloatStateOf(state.project.musicVolume) }
@@ -469,7 +462,6 @@ private fun AudioPanel(state: EditorUiState, vm: EditorViewModel) {
         OutlinedButton(onClick = { picker.launch(arrayOf("audio/*")) }) { Text("Change") }
         OutlinedButton(onClick = vm::removeMusic) { Text("Remove") }
     }
-    Text("Original sound: set each clip's volume in Volume.", fontSize = 12.sp, color = Color(0xFFB5B5BC), modifier = Modifier.padding(top = 6.dp))
 }
 
 private val TextPalette = listOf(
@@ -568,7 +560,6 @@ private fun TextEditPanel(item: TextItem, totalMs: Long, vm: EditorViewModel) {
                     maxLines = 5,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Text("Use Enter for a new line.", fontSize = 12.sp, color = Color(0xFFB5B5BC))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { vm.duplicateText(item.id) }) { Text("Duplicate") }
                     OutlinedButton(onClick = { vm.deleteText(item.id) }) { Text("Delete") }
@@ -639,7 +630,6 @@ private fun TextEditPanel(item: TextItem, totalMs: Long, vm: EditorViewModel) {
                         modifier = Modifier.weight(1f),
                     )
                 }
-                Text("Tip: pinch the text in the preview to resize it, twist to rotate, drag to move.", fontSize = 12.sp, color = Color(0xFFB5B5BC))
             }
             3 -> {
                 Text("In", fontSize = 12.sp, color = Color(0xFFB5B5BC))
@@ -683,7 +673,6 @@ private fun swatch(f: FilterPreset): List<Color> = when (f) {
 
 @Composable
 private fun FilterPanel(current: FilterPreset, vm: EditorViewModel) {
-    Text("Applies to the selected clip", fontSize = 12.sp, color = Color(0xFFB5B5BC))
     Spacer(Modifier.height(6.dp))
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         FilterPreset.entries.forEach { f ->
@@ -716,7 +705,6 @@ private fun AdjustPanel(clipId: String, look: Look, vm: EditorViewModel) {
     var saturation by remember(clipId, look.saturation) { mutableFloatStateOf(look.saturation) }
     val commit = { vm.setAdjust(brightness, contrast, saturation) }
 
-    Text("Applies to the selected clip", fontSize = 12.sp, color = Color(0xFFB5B5BC))
     AdjustRow("Brightness", brightness, { brightness = it }, commit)
     AdjustRow("Contrast", contrast, { contrast = it }, commit)
     AdjustRow("Saturation", saturation, { saturation = it }, commit)
