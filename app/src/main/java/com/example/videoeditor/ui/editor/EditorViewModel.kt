@@ -279,6 +279,10 @@ class EditorViewModel(
 
     /** Opens the transition panel for the cut after [clipId], parked just before it so Play shows it. */
     fun openTransitionFor(clipId: String) {
+        val clips = _state.value.project.clips
+        val index = clips.indexOfFirst { it.id == clipId }
+        // A transition belongs to the cut after a clip; the final clip has no following cut.
+        if (index < 0 || index >= clips.lastIndex) return
         _state.update { it.copy(selectedClipId = clipId, panel = EditorPanel.Transition) }
         showTransitionSpot()
     }
