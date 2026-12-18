@@ -257,6 +257,10 @@ fun Timeline(
                             position = position,
                             pxPerMs = pxPerMs,
                             viewportPx = viewportWidthPx,
+                            clipIndex = index,
+                            snapTargets = starts.mapIndexed { targetIndex, targetStart ->
+                                targetStart to targetIndex
+                            }.filter { it.second != index },
                             modifier = Modifier.placedAt(widthPx) {
                                 viewportWidthPx / 2f +
                                     (startMs - position.value) * pxPerMs
@@ -964,6 +968,8 @@ private fun ClipStrip(
     position: State<Long>,
     pxPerMs: Float,
     viewportPx: Float,
+    clipIndex: Int,
+    snapTargets: List<Pair<Long, Int>>,
     modifier: Modifier,
     onClick: () -> Unit,
     onMovePrimary: (Int) -> Unit,
@@ -971,6 +977,8 @@ private fun ClipStrip(
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
+    var dragDx by remember(clip.id, startMs) { mutableFloatStateOf(0f) }
+    var snapGuideDx by remember(clip.id, startMs) { mutableFloatStateOf<Float?>(null) }
 
     val tilePx = with(density) { TileDp.toPx() }
     val tileMs = tilePx / pxPerMs
@@ -1000,25 +1008,54 @@ private fun ClipStrip(
         }
     }
 
-    Box(modifier) {
+    Box(
+        modifier
+            .offset { IntOffset(dragDx.roundToInt(), 0) }
+            .zIndex(if (dragDx != 0f) 4f else 1f)
+    ) {
         Box(
             Modifier
                 .fillMaxSize()
                 .clip(ClipShape)
                 .background(Color(0xFF2A2A2E))
                 .clickable(onClick = onClick)
-                .pointerInput(clip.id, widthPx) {
-                    var dragDistance = 0f
+                .pointerInput(clip.id, widthPx, startMs, pxPerMs, snapTargets) {
                     detectHorizontalDragGestures(
-                        onDragStart = { dragDistance = 0f },
-                        onDragEnd = {
-                            val delta = (dragDistance / widthPx.coerceAtLeast(1f)).roundToInt()
-                            if (delta != 0) onMovePrimary(delta)
+                        onDragStart = {
+                            dragDx = 0f
+                            snapGuideDx = null
                         },
-                        onDragCancel = { dragDistance = 0f },
+                        onDragEnd = {
+                            if (kotlin.math.abs(dragDx) > 2f) {
+                                val proposedStart = (startMs + dragDx / pxPerMs).toLong().coerceAtLeast(0L)
+                                val nearest = snapTargets.minByOrNull {
+                                    kotlin.math.abs(it.first - proposedStart)
+                                }
+                                val snapped = nearest?.takeIf {
+                                    kotlin.math.abs(it.first - proposedStart) <= 120L
+                                }
+                                val targetIndex = snapped?.second
+                                    ?: (clipIndex + (dragDx / widthPx.coerceAtLeast(1f)).roundToInt())
+                                val delta = targetIndex - clipIndex
+                                if (delta != 0) onMovePrimary(delta)
+                            }
+                            dragDx = 0f
+                            snapGuideDx = null
+                        },
+                        onDragCancel = {
+                            dragDx = 0f
+                            snapGuideDx = null
+                        },
                     ) { change, dragAmount ->
-                        dragDistance += dragAmount
                         change.consume()
+                        dragDx += dragAmount
+                        val proposedStart = (startMs + dragDx / pxPerMs).toLong().coerceAtLeast(0L)
+                        val nearest = snapTargets.minByOrNull {
+                            kotlin.math.abs(it.first - proposedStart)
+                        }
+                        snapGuideDx = nearest?.takeIf {
+                            kotlin.math.abs(it.first - proposedStart) <= 120L
+                        }?.let { (it.first - startMs) * pxPerMs - dragDx }
                     }
                 }
         ) {
@@ -1085,6 +1122,17 @@ private fun ClipStrip(
                         RoundedCornerShape(4.dp)
                     )
                     .padding(horizontal = 4.dp, vertical = 1.dp)
+            )
+        }
+
+        snapGuideDx?.let { guide ->
+            Box(
+                Modifier
+                    .offset { IntOffset(guide.roundToInt(), 0) }
+                    .width(2.dp)
+                    .fillMaxHeight()
+                    .zIndex(5f)
+                    .background(Color(0xFF35D6C8))
             )
         }
 
