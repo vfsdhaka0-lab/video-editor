@@ -1186,8 +1186,13 @@ private fun ClipStrip(
                 Modifier
                     .fillMaxSize()
                     .border(
-                        if (selected) 2.dp else 2.dp,
-                        if (selected) Color.White else Color(0xFF35D6C8),
+                        if (selected) 2.5.dp else 2.dp,
+                        if (selected) Color(0xFF25F4EE) else Color(0xFF35D6C8),
+                        ClipShape
+                    )
+                    .background(
+                        if (selected) Color(0xFF25F4EE).copy(alpha = 0.045f)
+                        else Color.Transparent,
                         ClipShape
                     )
             )
@@ -1408,7 +1413,8 @@ private fun BoxScope.TrimHandles(
             Modifier
                 .width(TrimVisualWidth)
                 .fillMaxHeight()
-                .background(Color.White, leftShape)
+                .padding(vertical = 9.dp)
+                .background(Color(0xFF25F4EE), leftShape)
         )
     }
 
@@ -1465,7 +1471,8 @@ private fun BoxScope.TrimHandles(
             Modifier
                 .width(TrimVisualWidth)
                 .fillMaxHeight()
-                .background(Color.White, rightShape)
+                .padding(vertical = 9.dp)
+                .background(Color(0xFF25F4EE), rightShape)
         )
     }
 }
