@@ -256,21 +256,6 @@ fun Timeline(
                 .sortedBy { it.order }
                 .forEach { track ->
                     key(track.id) {
-                        Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .height(22.dp)
-                                .padding(horizontal = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                track.name,
-                                color = Color(0xFFBFC0C8),
-                                fontSize = 10.sp,
-                                fontWeight = androidx.compose.ui.text.font.FontWeight.Medium
-                            )
-                        }
-
                         Box(
                             Modifier
                                 .fillMaxWidth()
