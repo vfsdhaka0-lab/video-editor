@@ -641,24 +641,6 @@ private fun TrackHeaderAction(
 }
 
 @Composable
-private fun TrackActionChip(
-    label: String,
-    tint: Color,
-    onClick: () -> Unit,
-) {
-    Text(
-        label,
-        color = tint,
-        fontSize = 10.sp,
-        modifier = Modifier
-            .clip(RoundedCornerShape(6.dp))
-            .background(Color(0xFF24242A))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 9.dp, vertical = 6.dp)
-    )
-}
-
-@Composable
 private fun TrackClipBlock(
     placed: TimelineTrackClip,
     track: TimelineTrack,
@@ -980,13 +962,6 @@ private fun ClipStrip(
                     append(" · ").append(formatSpeed(clip.speed))
                 }
 
-                if (clip.volume == 0f) {
-                    append(" · muted")
-                }
-
-                if (clip.look != Look()) {
-                    append(" · FX")
-                }
             }
 
             Text(
