@@ -93,6 +93,7 @@ fun Timeline(
     onAddAudioTrack: () -> Unit,
     onAddSelectedClipToTrack: (String) -> Unit,
     onMoveTimelineClip: (String, String, Long) -> Unit,
+    onMovePrimaryClip: (String, Int) -> Unit,
     onRemoveTimelineTrack: (String) -> Unit,
     onToggleTimelineTrackLock: (String, Boolean) -> Unit,
     modifier: Modifier = Modifier,
@@ -176,6 +177,7 @@ fun Timeline(
                                     (startMs - position.value) * pxPerMs
                             },
                             onClick = { onSelectClip(clip.id) },
+                            onMovePrimary = { delta -> onMovePrimaryClip(clip.id, delta) },
                             onTrim = { start, end ->
                                 onTrim(clip.id, start, end)
                             }
@@ -733,6 +735,7 @@ private fun ClipStrip(
     viewportPx: Float,
     modifier: Modifier,
     onClick: () -> Unit,
+    onMovePrimary: (Int) -> Unit,
     onTrim: (Long, Long) -> Unit,
 ) {
     val context = LocalContext.current
@@ -773,6 +776,20 @@ private fun ClipStrip(
                 .clip(ClipShape)
                 .background(Color(0xFF2A2A2E))
                 .clickable(onClick = onClick)
+                .pointerInput(clip.id, widthPx) {
+                    var dragDistance = 0f
+                    detectDragGestures(
+                        onDragStart = { dragDistance = 0f },
+                        onDragEnd = {
+                            val delta = (dragDistance / widthPx.coerceAtLeast(1f)).roundToInt()
+                            if (delta != 0) onMovePrimary(delta)
+                        },
+                        onDragCancel = { dragDistance = 0f },
+                    ) { change, dragAmount ->
+                        dragDistance += dragAmount.x
+                        change.consume()
+                    }
+                }
         ) {
             for (index in visible) {
                 key(index) {
@@ -871,6 +888,10 @@ private fun BoxScope.TrimHandles(
     onTrim: (Long, Long) -> Unit,
 ) {
     val density = LocalDensity.current
+    val handleTouchWidth = minOf(
+        TrimTouchWidth,
+        with(density) { (widthPx / 2f).coerceAtLeast(1f).toDp() }
+    )
 
     val safeSpeed = clip.speed.coerceAtLeast(0.1f)
     val safePxPerMs = pxPerMs.coerceAtLeast(0.000001f)
@@ -942,7 +963,7 @@ private fun BoxScope.TrimHandles(
             .offset {
                 IntOffset(leftDx.roundToInt(), 0)
             }
-            .width(TrimTouchWidth)
+            .width(handleTouchWidth)
             .fillMaxHeight()
             .zIndex(4f)
             .pointerInput(
@@ -999,7 +1020,7 @@ private fun BoxScope.TrimHandles(
             .offset {
                 IntOffset(rightDx.roundToInt(), 0)
             }
-            .width(TrimTouchWidth)
+            .width(handleTouchWidth)
             .fillMaxHeight()
             .zIndex(4f)
             .pointerInput(
