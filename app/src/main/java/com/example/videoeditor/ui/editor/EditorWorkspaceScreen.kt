@@ -241,9 +241,10 @@ private fun TimelineLaneFromPlayhead(
     onClick: () -> Unit,
 ) {
     BoxWithConstraints(modifier.fillMaxWidth()) {
+        val laneWidth = maxWidth
         Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
             // Calculate the leading space from the left control rail so clips meet the centered playhead.
-            Spacer(Modifier.width(((maxWidth - 107.dp) / 2).coerceAtLeast(0.dp)))
+            Spacer(Modifier.width(((laneWidth - 107.dp) / 2).coerceAtLeast(0.dp)))
             Box(
                 Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(4.dp))
                     .background(color).clickable(onClick = onClick),
