@@ -222,47 +222,7 @@ fun Timeline(
                     )
                 }
 
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Text(
-                        "−",
-                        color = Color(0xFFBFC0C8),
-                        fontSize = 17.sp,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(5.dp))
-                            .background(Color(0xFF29292F))
-                            .clickable { onZoom(0.8f) }
-                            .padding(horizontal = 9.dp, vertical = 2.dp)
-                    )
-                    Text(
-                        "＋",
-                        color = Color(0xFFBFC0C8),
-                        fontSize = 15.sp,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(5.dp))
-                            .background(Color(0xFF29292F))
-                            .clickable { onZoom(1.25f) }
-                            .padding(horizontal = 8.dp, vertical = 3.dp)
-                    )
-                    Text(
-                        "Fit",
-                        color = Color(0xFF35D6C8),
-                        fontSize = 10.sp,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(5.dp))
-                            .background(Color(0xFF203432))
-                            .clickable {
-                                val viewportDp = viewportWidthPx / density.density
-                                val durationSeconds = (total.coerceAtLeast(1000L) / 1000f)
-                                val fitScale = (viewportDp * 0.82f / durationSeconds)
-                                    .coerceIn(6f, 200f)
-                                onZoom(fitScale / safeDpPerSecond)
-                            }
-                            .padding(horizontal = 9.dp, vertical = 5.dp)
-                    )
-                }
+
             }
 
             // Time ruler: horizontal scrubbing and pinch zoom.
