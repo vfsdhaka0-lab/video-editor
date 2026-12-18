@@ -463,9 +463,18 @@ fun Timeline(
                                         multiSelected = placed.clip.id in multiSelectedIds,
                                         startMs = placed.startMs,
                                         pxPerMs = pxPerMs,
-                                        snapPoints = track.clips
-                                            .filterNot { it.clip.id == placed.clip.id }
-                                            .flatMap { listOf(it.startMs, it.endMs) },
+                                        snapPoints = project.timelineTracks
+                                            .filter { it.type == track.type && !it.isLocked }
+                                            .flatMap { lane -> lane.clips
+                                                .filterNot { it.clip.id == placed.clip.id }
+                                                .flatMap { listOf(it.startMs, it.endMs) }
+                                            },
+                                        compatibleTracks = project.timelineTracks
+                                            .filter { it.type == track.type }
+                                            .sortedBy { it.order },
+                                        onMoveToTrack = { targetTrackId, newStart ->
+                                            onMoveTimelineClip(placed.clip.id, targetTrackId, newStart)
+                                        },
                                         modifier = Modifier.placedAt(
                                             placed.clip.outputDurationMs * pxPerMs
                                         ) {
@@ -768,40 +777,29 @@ private fun TrackClipBlock(
     startMs: Long,
     pxPerMs: Float,
     snapPoints: List<Long>,
+    compatibleTracks: List<TimelineTrack>,
     modifier: Modifier,
     onSelect: () -> Unit,
-    onMove: (Long) -> Unit,
+    onMoveToTrack: (String, Long) -> Unit,
 ) {
-    var dragDx by remember(placed.clip.id, startMs) {
-        mutableFloatStateOf(0f)
-    }
+    var dragDx by remember(placed.clip.id, startMs) { mutableFloatStateOf(0f) }
+    var dragDy by remember(placed.clip.id, startMs) { mutableFloatStateOf(0f) }
+    var snapGuideDx by remember(placed.clip.id, startMs) { mutableFloatStateOf<Float?>(null) }
 
     val context = LocalContext.current
     val density = LocalDensity.current
 
     Box(
         modifier
-            .offset {
-                IntOffset(dragDx.roundToInt(), 0)
-            }
-            .zIndex(if (dragDx != 0f) 3f else 1f)
-            .pointerInput(
-                placed.clip.id,
-                track.id,
-                startMs,
-                pxPerMs,
-                track.isLocked
-            ) {
+            .offset { IntOffset(dragDx.roundToInt(), dragDy.roundToInt()) }
+            .zIndex(if (dragDx != 0f || dragDy != 0f) 3f else 1f)
+            .pointerInput(placed.clip.id, track.id, startMs, pxPerMs, track.isLocked, compatibleTracks) {
                 if (!track.isLocked) {
-                    detectHorizontalDragGestures(
+                    detectDragGestures(
                         onDragEnd = {
-                            if (kotlin.math.abs(dragDx) > 2f) {
-                                val proposedStart = (
-                                    startMs + dragDx / pxPerMs
-                                ).toLong().coerceAtLeast(0L)
+                            if (kotlin.math.abs(dragDx) > 2f || kotlin.math.abs(dragDy) > 2f) {
+                                val proposedStart = (startMs + dragDx / pxPerMs).toLong().coerceAtLeast(0L)
                                 val duration = placed.clip.outputDurationMs
-                                // Snap either clip edge to another clip's start/end
-                                // when it is within a short touch-friendly tolerance.
                                 val snapCandidates = snapPoints.flatMap { boundary ->
                                     listOf(boundary, boundary - duration)
                                 }.filter { it >= 0L }
@@ -809,15 +807,35 @@ private fun TrackClipBlock(
                                     .minByOrNull { kotlin.math.abs(it - proposedStart) }
                                     ?.takeIf { kotlin.math.abs(it - proposedStart) <= 120L }
                                     ?: proposedStart
-                                onMove(snappedStart)
+                                val laneStep = with(density) { 70.dp.toPx() }
+                                val targetIndex = (track.order + (dragDy / laneStep).roundToInt())
+                                    .coerceIn(0, (compatibleTracks.size - 1).coerceAtLeast(0))
+                                val target = compatibleTracks.getOrNull(targetIndex)
+                                if (target != null && !target.isLocked) onMoveToTrack(target.id, snappedStart)
                             }
                             dragDx = 0f
+                            dragDy = 0f
+                            snapGuideDx = null
                         },
-                        onDragCancel = { dragDx = 0f }
-                    ) { change, amount ->
-                        change.consume()
-                        dragDx += amount
-                    }
+                        onDragCancel = {
+                            dragDx = 0f
+                            dragDy = 0f
+                            snapGuideDx = null
+                        },
+                        onDrag = { change, amount ->
+                            change.consume()
+                            dragDx += amount.x
+                            dragDy += amount.y
+                            val proposed = (startMs + dragDx / pxPerMs).toLong().coerceAtLeast(0L)
+                            val duration = placed.clip.outputDurationMs
+                            val candidates = snapPoints.flatMap { boundary -> listOf(boundary, boundary - duration) }
+                                .filter { it >= 0L }
+                            val nearest = candidates.minByOrNull { kotlin.math.abs(it - proposed) }
+                            snapGuideDx = nearest
+                                ?.takeIf { kotlin.math.abs(it - proposed) <= 120L }
+                                ?.let { ((it - proposed) * pxPerMs) }
+                        }
+                    )
                 }
             }
             .clickable(onClick = onSelect)
@@ -841,6 +859,16 @@ private fun TrackClipBlock(
             ),
         contentAlignment = Alignment.CenterStart
     ) {
+        snapGuideDx?.let { guide ->
+            Box(
+                Modifier
+                    .offset { IntOffset((size.width / 2f + guide).roundToInt(), 0) }
+                    .width(2.dp)
+                    .fillMaxHeight()
+                    .background(Color(0xFF35D6C8))
+                    .zIndex(5f)
+            )
+        }
         if (track.type == TimelineTrackType.Video) {
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val tileWidth = 56.dp
