@@ -241,6 +241,8 @@ fun EditorScreen(
                     onSelectClip = viewModel::selectClip,
                     onSelectText = viewModel::selectText,
                     onSelectSticker = viewModel::selectSticker,
+                    onTrimText = viewModel::trimText,
+                    onTrimSticker = viewModel::trimSticker,
                     onOpenTransition = viewModel::openTransitionFor,
                     onSelectAudio = { viewModel.openPanel(EditorPanel.Audio) },
                     onTrim = viewModel::setTrim,
