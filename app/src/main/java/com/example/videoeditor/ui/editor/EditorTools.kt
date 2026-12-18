@@ -70,31 +70,105 @@ import kotlin.math.roundToInt
 
 @Composable
 fun ToolBar(state: EditorUiState, vm: EditorViewModel) {
+    var showEditTools by rememberSaveable { mutableStateOf(false) }
     val hasClip = state.selectedClipId != null
-    Row(
+
+    Column(
         Modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surface)
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 4.dp, vertical = 4.dp),
+            .background(Color(0xFF171719))
     ) {
-        ToolButton(Icons.Filled.ContentCut, "Split", hasClip, vm::split)
-        ToolButton(Icons.Filled.Speed, "Speed", hasClip) { vm.openPanel(EditorPanel.Speed) }
-        ToolButton(Icons.Filled.VolumeUp, "Volume", hasClip) { vm.openPanel(EditorPanel.Volume) }
-        ToolButton(Icons.Filled.Crop, "Transform", hasClip) { vm.openPanel(EditorPanel.Transform) }
-        ToolButton(Icons.Filled.SwapHoriz, "Transition", hasClip) { state.selectedClipId?.let(vm::openTransitionFor) }
-        ToolButton(Icons.Filled.ContentCopy, "Duplicate", hasClip, vm::duplicateSelected)
-        ToolButton(Icons.Filled.Delete, "Delete", hasClip, vm::deleteSelected)
-        ToolButton(Icons.Filled.ChevronLeft, "Move left", hasClip) { vm.moveSelected(-1) }
-        ToolButton(Icons.Filled.ChevronRight, "Move right", hasClip) { vm.moveSelected(1) }
-        Box(Modifier.padding(horizontal = 6.dp).width(1.dp).height(40.dp).align(Alignment.CenterVertically).background(Color(0xFF3A3A3F)))
-        ToolButton(Icons.Filled.MusicNote, "Audio") { vm.openPanel(EditorPanel.Audio) }
-        ToolButton(Icons.Filled.TextFields, "Text", onClick = vm::addText)
-        ToolButton(Icons.Filled.EmojiEmotions, "Stickers") { vm.openPanel(EditorPanel.Stickers) }
-        ToolButton(Icons.Filled.ClosedCaption, "Captions") { vm.openPanel(EditorPanel.Captions) }
-        ToolButton(Icons.Filled.AutoAwesome, "Filters") { vm.openPanel(EditorPanel.Filter) }
-        ToolButton(Icons.Filled.Tune, "Adjust") { vm.openPanel(EditorPanel.Adjust) }
-        ToolButton(Icons.Filled.AspectRatio, "Ratio") { vm.openPanel(EditorPanel.Ratio) }
+        if (showEditTools) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                ToolButton(Icons.Filled.ContentCut, "Split", hasClip, vm::split)
+                ToolButton(Icons.Filled.Speed, "Speed", hasClip) { vm.openPanel(EditorPanel.Speed) }
+                ToolButton(Icons.Filled.VolumeUp, "Volume", hasClip) { vm.openPanel(EditorPanel.Volume) }
+                ToolButton(Icons.Filled.Crop, "Transform", hasClip) { vm.openPanel(EditorPanel.Transform) }
+                ToolButton(Icons.Filled.SwapHoriz, "Transition", hasClip) {
+                    state.selectedClipId?.let(vm::openTransitionFor)
+                }
+                ToolButton(Icons.Filled.ContentCopy, "Duplicate", hasClip, vm::duplicateSelected)
+                ToolButton(Icons.Filled.Delete, "Delete", hasClip, vm::deleteSelected)
+                ToolButton(Icons.Filled.ChevronLeft, "Move left", hasClip) { vm.moveSelected(-1) }
+                ToolButton(Icons.Filled.ChevronRight, "Move right", hasClip) { vm.moveSelected(1) }
+            }
+            HorizontalDivider(color = Color(0xFF303034), thickness = 0.5.dp)
+        }
+
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 3.dp, vertical = 3.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            CategoryButton(Icons.Filled.ContentCut, "Edit", showEditTools) {
+                showEditTools = !showEditTools
+            }
+            CategoryButton(Icons.Filled.MusicNote, "Audio") {
+                showEditTools = false
+                vm.openPanel(EditorPanel.Audio)
+            }
+            CategoryButton(Icons.Filled.TextFields, "Text") {
+                showEditTools = false
+                vm.addText()
+            }
+            CategoryButton(Icons.Filled.AutoAwesome, "Effects") {
+                showEditTools = false
+                vm.openPanel(EditorPanel.Filter)
+            }
+            CategoryButton(Icons.Filled.EmojiEmotions, "Overlay") {
+                showEditTools = false
+                vm.openPanel(EditorPanel.Stickers)
+            }
+            CategoryButton(Icons.Filled.ClosedCaption, "Captions") {
+                showEditTools = false
+                vm.openPanel(EditorPanel.Captions)
+            }
+            CategoryButton(Icons.Filled.Tune, "Adjust") {
+                showEditTools = false
+                vm.openPanel(EditorPanel.Adjust)
+            }
+        }
+    }
+}
+
+@Composable
+private fun CategoryButton(
+    icon: ImageVector,
+    label: String,
+    selected: Boolean = false,
+    onClick: () -> Unit,
+) {
+    Column(
+        Modifier
+            .width(58.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 5.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Icon(
+            icon,
+            contentDescription = label,
+            tint = if (selected) Color(0xFF25F4EE) else Color.White,
+            modifier = Modifier.size(23.dp),
+        )
+        Spacer(Modifier.height(3.dp))
+        Text(
+            label,
+            fontSize = 10.sp,
+            color = if (selected) Color(0xFF25F4EE) else Color(0xFFD0D0D5),
+            maxLines = 1,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+        )
     }
 }
 
