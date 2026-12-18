@@ -238,7 +238,7 @@ fun ToolPanel(state: EditorUiState, vm: EditorViewModel, maxPanelHeight: android
             EditorPanel.Audio -> AudioPanel(state, vm)
             EditorPanel.TextEdit -> {
                 val t = state.project.texts.firstOrNull { it.id == state.selectedTextId }
-                if (t != null) TextEditPanel(t, state.project.totalDurationMs, vm)
+                if (t != null) TextEditPanel(t, vm)
             }
             EditorPanel.Filter -> if (clip != null) FilterPanel(clip.look.filter, vm)
             EditorPanel.Adjust -> if (clip != null) AdjustPanel(clip.id, clip.look, vm)
@@ -513,12 +513,11 @@ private fun ColorDot(argb: Int, selected: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** CapCut-style text editor: Text, Font, Style, Animate and Time tabs. */
+/** CapCut-style text editor controls. Text timing is edited directly on the timeline. */
 @Composable
-private fun TextEditPanel(item: TextItem, totalMs: Long, vm: EditorViewModel) {
-    val total = maxOf(totalMs, 1000L).toFloat()
+private fun TextEditPanel(item: TextItem, vm: EditorViewModel) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
-    val tabs = listOf("Text", "Templates", "Fonts", "Styles", "Animations", "Bubble", "Time")
+    val tabs = listOf("Text", "Templates", "Fonts", "Styles", "Animations", "Bubble")
 
     Row(Modifier.horizontalScroll(rememberScrollState())) {
         tabs.forEachIndexed { i, label ->
@@ -643,18 +642,7 @@ private fun TextEditPanel(item: TextItem, totalMs: Long, vm: EditorViewModel) {
                     }
                 }
             }
-            else -> {
-                Text("Visible from ${formatDuration(item.startMs)} to ${formatDuration(item.endMs)}", fontSize = 12.sp, color = Color(0xFFB5B5BC))
-                RangeSlider(
-                    value = item.startMs.toFloat()..item.endMs.toFloat(),
-                    onValueChange = { r ->
-                        val start = r.start.coerceAtMost(total - 300f)
-                        val end = maxOf(r.endInclusive, start + 300f)
-                        vm.editText(item.id) { it.copy(startMs = start.toLong(), endMs = end.toLong()) }
-                    },
-                    valueRange = 0f..total,
-                )
-            }
+            else -> Unit
         }
     }
 }
