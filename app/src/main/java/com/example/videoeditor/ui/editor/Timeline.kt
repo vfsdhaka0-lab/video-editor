@@ -96,6 +96,8 @@ fun Timeline(
     onMovePrimaryClip: (String, Int) -> Unit,
     onRemoveTimelineTrack: (String) -> Unit,
     onToggleTimelineTrackLock: (String, Boolean) -> Unit,
+    onToggleTimelineTrackHidden: (String, Boolean) -> Unit,
+    onToggleTimelineTrackMuted: (String, Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val density = LocalDensity.current
@@ -302,17 +304,25 @@ fun Timeline(
                                 fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold
                             )
 
-                            Text(
-                                if (track.isLocked) "🔒" else "Lock",
-                                color = Color(0xFF9A9AA0),
-                                fontSize = 9.sp,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(4.dp))
-                                    .clickable {
-                                    onToggleTimelineTrackLock(
-                                        track.id,
-                                        !track.isLocked
-                                    )
+                            TrackHeaderAction(
+                                label = if (track.isLocked) "🔒 Locked" else "Lock",
+                                active = track.isLocked,
+                                onClick = {
+                                    onToggleTimelineTrackLock(track.id, !track.isLocked)
+                                }
+                            )
+                            TrackHeaderAction(
+                                label = if (track.isHidden) "◉ Hidden" else "◉ Visible",
+                                active = track.isHidden,
+                                onClick = {
+                                    onToggleTimelineTrackHidden(track.id, !track.isHidden)
+                                }
+                            )
+                            TrackHeaderAction(
+                                label = if (track.isMuted) "🔇 Muted" else "♪ Sound",
+                                active = track.isMuted,
+                                onClick = {
+                                    onToggleTimelineTrackMuted(track.id, !track.isMuted)
                                 }
                             )
 
@@ -353,6 +363,7 @@ fun Timeline(
                                 .fillMaxWidth()
                                 .height(40.dp)
                                 .background(Color(0xFF17171B))
+                                .then(if (track.isHidden) Modifier.alpha(0.28f) else Modifier)
                         ) {
                             track.clips.forEach { placed ->
                                 key(placed.clip.id) {
@@ -616,6 +627,23 @@ fun Timeline(
  * Horizontal drag is recognized separately from vertical scrolling.
  * Locked tracks cannot be moved.
  */
+@Composable
+private fun TrackHeaderAction(
+    label: String,
+    active: Boolean,
+    onClick: () -> Unit,
+) {
+    Text(
+        label,
+        color = if (active) Color(0xFF25F4EE) else Color(0xFF9A9AA0),
+        fontSize = 9.sp,
+        modifier = Modifier
+            .clip(RoundedCornerShape(4.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 3.dp, vertical = 4.dp)
+    )
+}
+
 @Composable
 private fun TrackActionChip(
     label: String,
