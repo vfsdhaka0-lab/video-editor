@@ -1049,6 +1049,35 @@ private fun BoxScope.TrimHandles(
         )
     }
 
+    // Live trim readout: update while the user is dragging either edge.
+    if (leftDx != 0f || rightDx != 0f) {
+        val previewStart = (
+            clip.trimStartMs + sourceMs(leftDx)
+        ).coerceAtLeast(0L)
+        val previewEnd = (
+            clip.trimEndMs + sourceMs(rightDx)
+        ).coerceIn(previewStart + 1L, clip.sourceDurationMs)
+        val previewDuration = (
+            (previewEnd - previewStart) / safeSpeed
+        ).toLong()
+
+        Text(
+            "IN ${formatDuration(previewStart)}  ·  OUT ${formatDuration(previewEnd)}  ·  ${formatDuration(previewDuration)}",
+            color = Color.White,
+            fontSize = 9.sp,
+            maxLines = 1,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .zIndex(3f)
+                .padding(top = 3.dp)
+                .background(
+                    Color.Black.copy(alpha = 0.78f),
+                    RoundedCornerShape(4.dp)
+                )
+                .padding(horizontal = 6.dp, vertical = 3.dp)
+        )
+    }
+
     val leftShape = RoundedCornerShape(
         topStart = 6.dp,
         bottomStart = 6.dp
