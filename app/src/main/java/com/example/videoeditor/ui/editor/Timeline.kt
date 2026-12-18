@@ -137,7 +137,7 @@ fun Timeline(
                 .verticalScroll(rememberScrollState())
         ) {
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 3.dp),
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = 3.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
