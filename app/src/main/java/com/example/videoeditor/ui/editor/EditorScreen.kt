@@ -145,19 +145,13 @@ fun EditorScreen(
             .systemBarsPadding()
             .imePadding()
     ) {
-        // Allocate the screen like a mobile editing workstation: compact stage,
-        // generous timeline, and a persistent tool dock.
-        val workspaceHeight = maxHeight
+        // CapCut-style workspace: preview and timeline share the remaining height.
+        // Tool panels replace the contextual clip-action row, rather than squeezing
+        // the preview, timeline, panel and two toolbars into the same small screen.
         val panelOpen = state.panel != EditorPanel.None
-        // When a tool is open, reclaim space from the preview and timeline so the
-        // controls, editing panel and persistent dock all remain visible together.
-        val previewStageHeight = (
-            workspaceHeight * if (panelOpen) 0.30f else 0.40f
-        ).coerceIn(if (panelOpen) 132.dp else 170.dp, if (panelOpen) 260.dp else 360.dp)
-        val timelineHeight = (
-            workspaceHeight * if (panelOpen) 0.22f else 0.28f
-        ).coerceIn(if (panelOpen) 112.dp else 184.dp, if (panelOpen) 190.dp else 248.dp)
-        val toolPanelMaxHeight = (workspaceHeight * 0.22f).coerceIn(112.dp, 184.dp)
+        val previewWeight = if (panelOpen) 0.50f else 0.52f
+        val timelineWeight = 1f - previewWeight
+        val toolPanelMaxHeight = 112.dp
 
         if (state.isLoading) {
             CircularProgressIndicator(Modifier.align(Alignment.Center))
@@ -213,7 +207,7 @@ fun EditorScreen(
                     onStickerTransform = viewModel::transformSticker,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(previewStageHeight),
+                        .weight(previewWeight),
                 )
 
                 TransportRow(
@@ -248,7 +242,7 @@ fun EditorScreen(
                     onMovePrimaryClip = viewModel::movePrimaryClip,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(timelineHeight)
+                        .weight(timelineWeight)
                         .background(Color(0xFF111115)),
                 )
 

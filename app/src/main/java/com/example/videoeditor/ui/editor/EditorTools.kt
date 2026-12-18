@@ -73,9 +73,10 @@ fun ToolBar(state: EditorUiState, vm: EditorViewModel) {
     var showEditTools by rememberSaveable { mutableStateOf(false) }
     val hasClip = state.selectedClipId != null
 
-    // Open clip actions automatically when the user selects a timeline clip.
-    LaunchedEffect(state.selectedClipId) {
-        showEditTools = hasClip
+    // The clip-action strip is shown on the editor home state. Opening a tool
+    // replaces that strip with the tool's own controls; closing it restores actions.
+    LaunchedEffect(state.selectedClipId, state.panel) {
+        showEditTools = hasClip && state.panel == EditorPanel.None
     }
 
     Column(
