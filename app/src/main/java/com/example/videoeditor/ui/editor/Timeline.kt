@@ -336,20 +336,6 @@ fun Timeline(
                                 }
                             }
 
-                            if (track.clips.isEmpty()) {
-                                Text(
-                                    if (track.isLocked) {
-                                        "Track locked"
-                                    } else {
-                                        "Add selected clip to this lane"
-                                    },
-                                    color = Color(0xFF66666C),
-                                    fontSize = 9.sp,
-                                    modifier = Modifier
-                                        .align(Alignment.CenterStart)
-                                        .padding(start = 8.dp)
-                                )
-                            }
                         }
                     }
                 }
