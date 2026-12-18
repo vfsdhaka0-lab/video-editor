@@ -521,7 +521,7 @@ private fun ColorDot(argb: Int, selected: Boolean, onClick: () -> Unit) {
 private fun TextEditPanel(item: TextItem, totalMs: Long, vm: EditorViewModel) {
     val total = maxOf(totalMs, 1000L).toFloat()
     var tab by rememberSaveable { mutableIntStateOf(0) }
-    val tabs = listOf("Text", "Font", "Style", "Animate", "Time")
+    val tabs = listOf("Text", "Templates", "Fonts", "Styles", "Animations", "Bubble", "Time")
 
     Row(Modifier.horizontalScroll(rememberScrollState())) {
         tabs.forEachIndexed { i, label ->
@@ -561,7 +561,23 @@ private fun TextEditPanel(item: TextItem, totalMs: Long, vm: EditorViewModel) {
                     OutlinedButton(onClick = { vm.deleteText(item.id) }) { Text("Delete") }
                 }
             }
-            1 -> ChipRow {
+            1 -> {
+                Text("Templates", fontSize = 12.sp, color = Color(0xFFB5B5BC))
+                ChipRow {
+                    TextPresets.forEach { pr ->
+                        FilterChip(
+                            selected = item.colorArgb == pr.color && item.backgroundArgb == pr.background && item.font == pr.font,
+                            onClick = {
+                                vm.editText(item.id) {
+                                    it.copy(colorArgb = pr.color, backgroundArgb = pr.background, bold = pr.bold, italic = pr.italic, font = pr.font)
+                                }
+                            },
+                            label = { Text(pr.name) },
+                        )
+                    }
+                }
+            }
+            2 -> ChipRow {
                 TextFont.entries.forEach { f ->
                     val family = remember(f) { FontFamily(Typeface.create(f.family, Typeface.NORMAL)) }
                     FilterChip(
@@ -571,7 +587,7 @@ private fun TextEditPanel(item: TextItem, totalMs: Long, vm: EditorViewModel) {
                     )
                 }
             }
-            2 -> {
+            3 -> {
                 Text("Styles", fontSize = 12.sp, color = Color(0xFFB5B5BC))
                 ChipRow {
                     TextPresets.forEach { pr ->
@@ -627,7 +643,7 @@ private fun TextEditPanel(item: TextItem, totalMs: Long, vm: EditorViewModel) {
                     )
                 }
             }
-            3 -> {
+            4 -> {
                 Text("In", fontSize = 12.sp, color = Color(0xFFB5B5BC))
                 ChipRow {
                     TextAnim.entries.forEach { a ->
@@ -638,6 +654,16 @@ private fun TextEditPanel(item: TextItem, totalMs: Long, vm: EditorViewModel) {
                 ChipRow {
                     TextAnim.entries.forEach { a ->
                         FilterChip(selected = item.animOut == a, onClick = { vm.editText(item.id) { it.copy(animOut = a) } }, label = { Text(a.label) })
+                    }
+                }
+            }
+            5 -> {
+                Text("Bubble background", fontSize = 12.sp, color = Color(0xFFB5B5BC))
+                ChipRow {
+                    BackgroundPalette.forEach { argb ->
+                        ColorDot(argb, argb == item.backgroundArgb) {
+                            vm.editText(item.id) { it.copy(backgroundArgb = argb) }
+                        }
                     }
                 }
             }
