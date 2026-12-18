@@ -7,13 +7,10 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.remember
 import com.example.videoeditor.ui.CrashReportScreen
-import com.example.videoeditor.ui.editor.EditorScreen
+import com.example.videoeditor.ui.editor.EditorWorkspaceScreen
 import com.example.videoeditor.ui.gallery.GalleryScreen
 import com.example.videoeditor.ui.home.HomeScreen
 import com.example.videoeditor.ui.theme.VideoEditorTheme
@@ -24,7 +21,6 @@ private enum class Screen { Home, Pick, Editor, AddMore }
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // The theme is always dark, so always use light system-bar icons.
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
@@ -60,7 +56,7 @@ class MainActivity : ComponentActivity() {
                             },
                         )
                     }
-                    Screen.Editor -> EditorScreen(
+                    Screen.Editor -> EditorWorkspaceScreen(
                         onBack = { screen = Screen.Home },
                         onAddClips = { screen = Screen.AddMore },
                     )
