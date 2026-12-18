@@ -138,93 +138,6 @@ fun Timeline(
                 .padding(vertical = 4.dp)
                 .verticalScroll(rememberScrollState())
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 4.dp, vertical = 3.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Row(
-                    modifier = Modifier
-                        .weight(1f)
-                        .horizontalScroll(rememberScrollState()),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Text(
-                        if (multiSelectMode) "Multi-select: ON" else "Multi-select",
-                        color = if (multiSelectMode) Color(0xFF35D6C8) else Color(0xFFBFC0C8),
-                        fontSize = 10.sp,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(5.dp))
-                            .background(Color(0xFF24242A))
-                            .clickable {
-                                multiSelectMode = !multiSelectMode
-                                multiSelectedIds = emptySet()
-                            }
-                            .padding(horizontal = 9.dp, vertical = 6.dp)
-                    )
-                    if (multiSelectedIds.isNotEmpty()) {
-                        Text(
-                            "${multiSelectedIds.size} selected",
-                            color = Color.White,
-                            fontSize = 10.sp
-                        )
-                        Text(
-                            "Duplicate",
-                            color = Color(0xFF35D6C8),
-                            fontSize = 10.sp,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(5.dp))
-                                .background(Color(0xFF203B3A))
-                                .clickable {
-                                    onDuplicateClips(multiSelectedIds.toList())
-                                    multiSelectedIds = emptySet()
-                                    multiSelectMode = false
-                                }
-                                .padding(horizontal = 9.dp, vertical = 6.dp)
-                        )
-                        Text(
-                            "Copy",
-                            color = Color(0xFFBFC0C8),
-                            fontSize = 10.sp,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(5.dp))
-                                .background(Color(0xFF303037))
-                                .clickable { onCopyClips(multiSelectedIds.toList()) }
-                                .padding(horizontal = 9.dp, vertical = 6.dp)
-                        )
-                        Text(
-                            "Delete selected",
-                            color = Color(0xFFFF8A8A),
-                            fontSize = 10.sp,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(5.dp))
-                                .background(Color(0xFF3A2428))
-                                .clickable {
-                                    onDeleteClips(multiSelectedIds.toList())
-                                    multiSelectedIds = emptySet()
-                                    multiSelectMode = false
-                                }
-                                .padding(horizontal = 9.dp, vertical = 6.dp)
-                        )
-                    }
-                    Text(
-                        "Paste",
-                        color = Color(0xFFBFC0C8),
-                        fontSize = 10.sp,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(5.dp))
-                            .background(Color(0xFF303037))
-                            .clickable { onPasteClips() }
-                            .padding(horizontal = 9.dp, vertical = 6.dp)
-                    )
-                }
-
-
-            }
-
             // Time ruler: horizontal scrubbing and pinch zoom.
             TimeRuler(
                 position = position,
@@ -244,13 +157,6 @@ fun Timeline(
             // ---------------------------------------------------------
             // V1 - Main sequential video track
             // ---------------------------------------------------------
-
-            Text(
-                "V1 · Main video",
-                color = Color(0xFFBFC0C8),
-                fontSize = 10.sp,
-                modifier = Modifier.padding(start = 4.dp, bottom = 2.dp)
-            )
 
             Box(
                 Modifier
@@ -373,72 +279,15 @@ fun Timeline(
                         Row(
                             Modifier
                                 .fillMaxWidth()
-                                .height(30.dp)
-                                .padding(horizontal = 4.dp)
-                                .clip(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp))
-                                .background(Color(0xFF202025))
-                                .padding(horizontal = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                .height(22.dp)
+                                .padding(horizontal = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
                                 track.name,
                                 color = Color(0xFFBFC0C8),
                                 fontSize = 10.sp,
-                                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold
-                            )
-
-                            TrackHeaderAction(
-                                label = if (track.isLocked) "🔒 Locked" else "Lock",
-                                active = track.isLocked,
-                                onClick = {
-                                    onToggleTimelineTrackLock(track.id, !track.isLocked)
-                                }
-                            )
-                            TrackHeaderAction(
-                                label = if (track.isHidden) "◉ Hidden" else "◉ Visible",
-                                active = track.isHidden,
-                                onClick = {
-                                    onToggleTimelineTrackHidden(track.id, !track.isHidden)
-                                }
-                            )
-                            TrackHeaderAction(
-                                label = if (track.isMuted) "🔇 Muted" else "♪ Sound",
-                                active = track.isMuted,
-                                onClick = {
-                                    onToggleTimelineTrackMuted(track.id, !track.isMuted)
-                                }
-                            )
-
-                            Text(
-                                "+ selected",
-                                color = if (selectedClipId == null) {
-                                    Color(0xFF66666C)
-                                } else {
-                                    Color(0xFFBFC0C8)
-                                },
-                                fontSize = 9.sp,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(4.dp))
-                                    .clickable(
-                                    enabled = selectedClipId != null &&
-                                        !track.isLocked
-                                ) {
-                                    onAddSelectedClipToTrack(track.id)
-                                }
-                            )
-
-                            Spacer(Modifier.weight(1f))
-
-                            Text(
-                                "×",
-                                color = Color(0xFF9A9AA0),
-                                fontSize = 13.sp,
-                                modifier = Modifier
-                                    .clickable {
-                                        onRemoveTimelineTrack(track.id)
-                                    }
-                                    .padding(horizontal = 4.dp)
+                                fontWeight = androidx.compose.ui.text.font.FontWeight.Medium
                             )
                         }
 
