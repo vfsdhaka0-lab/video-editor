@@ -90,6 +90,12 @@ class EditorViewModel(
     private var saveJob: Job? = null
     private var projectId: String = UUID.randomUUID().toString()
     private var projectName: String = defaultName()
+    private data class ClipboardClip(
+        val clip: Clip,
+        val trackId: String?,
+        val startMs: Long,
+    )
+    private var clipClipboard: List<ClipboardClip> = emptyList()
 
     init {
         preview.onPlayingChanged = { playing -> _state.update { it.copy(isPlaying = playing) } }
@@ -340,6 +346,74 @@ class EditorViewModel(
         val updated = if (s.project.clips.any { it.id == id }) TimelineOps.duplicate(s.project, id)
         else MultiTrackTimelineOps.duplicateClip(s.project, id)
         commit(updated)
+    }
+
+    /** Duplicate a mixed selection in one undoable project update. */
+    fun duplicateClips(clipIds: List<String>) {
+        copyClips(clipIds)
+        pasteClips()
+    }
+
+    /** Keep a snapshot of selected clips and their source lane positions in an editor clipboard. */
+    fun copyClips(clipIds: List<String>) {
+        val ids = clipIds.toSet()
+        if (ids.isEmpty()) return
+        val project = _state.value.project
+        val copied = buildList {
+            project.clips.forEachIndexed { index, clip ->
+                if (clip.id in ids) {
+                    val start = project.clips.take(index).sumOf { it.outputDurationMs }
+                    add(ClipboardClip(clip, null, start))
+                }
+            }
+            project.timelineTracks.forEach { track ->
+                track.clips.forEach { placed ->
+                    if (placed.clip.id in ids) add(ClipboardClip(placed.clip, track.id, placed.startMs))
+                }
+            }
+        }
+        if (copied.isNotEmpty()) {
+            clipClipboard = copied
+            post("Copied ${copied.size} clip(s)")
+        }
+    }
+
+    /** Paste primary clips at the end of V1 and secondary clips relative to the playhead. */
+    fun pasteClips() {
+        if (clipClipboard.isEmpty()) {
+            post("Clipboard is empty. Select clips and tap Copy first.")
+            return
+        }
+        val project = _state.value.project
+        val minStart = clipClipboard.minOf { it.startMs }
+        var updated = project
+        var primary = updated.clips
+        val newIds = mutableListOf<String>()
+        clipClipboard.forEach { item ->
+            val copy = item.clip.copy(id = UUID.randomUUID().toString())
+            newIds += copy.id
+            if (item.trackId == null) {
+                primary = primary + copy
+            } else {
+                val target = updated.timelineTracks.firstOrNull { it.id == item.trackId }
+                if (target != null && !target.isLocked) {
+                    val relativeStart = (item.startMs - minStart).coerceAtLeast(0L)
+                    updated = MultiTrackTimelineOps.addClip(
+                        updated, item.trackId, copy, _position.value + relativeStart
+                    )
+                }
+            }
+        }
+        updated = updated.copy(clips = primary)
+        if (updated != project) {
+            commit(updated)
+            newIds.firstOrNull()?.let { id ->
+                _state.update { it.copy(selectedClipId = id) }
+            }
+            post("Pasted clips")
+        } else {
+            post("No clips could be pasted to the available tracks.")
+        }
     }
 
     fun moveSelected(delta: Int) {
