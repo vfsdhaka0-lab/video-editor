@@ -363,29 +363,6 @@ fun Timeline(
             Spacer(Modifier.height(6.dp))
 
             // ---------------------------------------------------------
-            // Additional track controls
-            // ---------------------------------------------------------
-
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 4.dp, vertical = 3.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                TrackActionChip(
-                    label = "+ Video track",
-                    tint = Color(0xFFB9C8FF),
-                    onClick = onAddVideoTrack
-                )
-                TrackActionChip(
-                    label = "+ Audio track",
-                    tint = Color(0xFF8DD8C8),
-                    onClick = onAddAudioTrack
-                )
-            }
-
-            // ---------------------------------------------------------
             // Additional independently positioned tracks
             // ---------------------------------------------------------
 
