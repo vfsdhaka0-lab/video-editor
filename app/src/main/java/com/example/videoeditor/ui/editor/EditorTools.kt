@@ -73,6 +73,11 @@ fun ToolBar(state: EditorUiState, vm: EditorViewModel) {
     var showEditTools by rememberSaveable { mutableStateOf(false) }
     val hasClip = state.selectedClipId != null
 
+    // Open clip actions automatically when the user selects a timeline clip.
+    LaunchedEffect(state.selectedClipId) {
+        showEditTools = hasClip
+    }
+
     Column(
         Modifier
             .fillMaxWidth()
@@ -90,6 +95,8 @@ fun ToolBar(state: EditorUiState, vm: EditorViewModel) {
                 ToolButton(Icons.Filled.Speed, "Speed", hasClip) { vm.openPanel(EditorPanel.Speed) }
                 ToolButton(Icons.Filled.VolumeUp, "Volume", hasClip) { vm.openPanel(EditorPanel.Volume) }
                 ToolButton(Icons.Filled.Crop, "Transform", hasClip) { vm.openPanel(EditorPanel.Transform) }
+                ToolButton(Icons.Filled.RotateRight, "Rotate", hasClip, vm::rotateSelected)
+                ToolButton(Icons.Filled.Flip, "Mirror", hasClip, vm::toggleMirrorSelected)
                 ToolButton(Icons.Filled.SwapHoriz, "Transition", hasClip) {
                     state.selectedClipId?.let(vm::openTransitionFor)
                 }
