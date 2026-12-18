@@ -199,7 +199,7 @@ private fun ToolButton(icon: ImageVector, label: String, enabled: Boolean = true
 // ---- tool panels ----------------------------------------------------------------------------
 
 @Composable
-fun ToolPanel(state: EditorUiState, vm: EditorViewModel) {
+fun ToolPanel(state: EditorUiState, vm: EditorViewModel, maxPanelHeight: androidx.compose.ui.unit.Dp = 220.dp) {
     val clip = state.project.clips.firstOrNull { it.id == state.selectedClipId }
     val title = when (state.panel) {
         EditorPanel.Speed -> "Speed"
@@ -218,7 +218,7 @@ fun ToolPanel(state: EditorUiState, vm: EditorViewModel) {
     Column(
         Modifier
             .fillMaxWidth()
-            .heightIn(max = 220.dp)
+            .heightIn(max = maxPanelHeight)
             .verticalScroll(rememberScrollState())
             .background(Color(0xFF1B1B20))
             .padding(horizontal = 12.dp, vertical = 5.dp),
