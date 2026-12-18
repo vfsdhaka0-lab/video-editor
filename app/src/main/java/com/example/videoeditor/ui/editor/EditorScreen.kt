@@ -236,6 +236,8 @@ fun EditorScreen(
                     onMovePrimaryClip = viewModel::movePrimaryClip,
                     onRemoveTimelineTrack = viewModel::removeTimelineTrack,
                     onToggleTimelineTrackLock = viewModel::setTimelineTrackLocked,
+                    onToggleTimelineTrackHidden = viewModel::setTimelineTrackHidden,
+                    onToggleTimelineTrackMuted = viewModel::setTimelineTrackMuted,
                     modifier = Modifier.height(176.dp),
                 )
 
