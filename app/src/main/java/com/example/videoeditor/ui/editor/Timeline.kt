@@ -137,126 +137,130 @@ fun Timeline(
                 .verticalScroll(rememberScrollState())
         ) {
             Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = 3.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 4.dp, vertical = 3.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Text(
-                    if (multiSelectMode) "Multi-select: ON" else "Multi-select",
-                    color = if (multiSelectMode) Color(0xFF35D6C8) else Color(0xFFBFC0C8),
-                    fontSize = 10.sp,
+                Row(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(5.dp))
-                        .background(Color(0xFF24242A))
-                        .clickable {
-                            multiSelectMode = !multiSelectMode
-                            multiSelectedIds = emptySet()
-                        }
-                        .padding(horizontal = 9.dp, vertical = 6.dp)
-                )
-                if (multiSelectedIds.isNotEmpty()) {
+                        .weight(1f)
+                        .horizontalScroll(rememberScrollState()),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     Text(
-                        "${multiSelectedIds.size} selected",
-                        color = Color.White,
-                        fontSize = 10.sp
-                    )
-                    Text(
-                        "Duplicate",
-                        color = Color(0xFF35D6C8),
+                        if (multiSelectMode) "Multi-select: ON" else "Multi-select",
+                        color = if (multiSelectMode) Color(0xFF35D6C8) else Color(0xFFBFC0C8),
                         fontSize = 10.sp,
                         modifier = Modifier
                             .clip(RoundedCornerShape(5.dp))
-                            .background(Color(0xFF203B3A))
+                            .background(Color(0xFF24242A))
                             .clickable {
-                                onDuplicateClips(multiSelectedIds.toList())
+                                multiSelectMode = !multiSelectMode
                                 multiSelectedIds = emptySet()
-                                multiSelectMode = false
                             }
                             .padding(horizontal = 9.dp, vertical = 6.dp)
                     )
+                    if (multiSelectedIds.isNotEmpty()) {
+                        Text(
+                            "${multiSelectedIds.size} selected",
+                            color = Color.White,
+                            fontSize = 10.sp
+                        )
+                        Text(
+                            "Duplicate",
+                            color = Color(0xFF35D6C8),
+                            fontSize = 10.sp,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(5.dp))
+                                .background(Color(0xFF203B3A))
+                                .clickable {
+                                    onDuplicateClips(multiSelectedIds.toList())
+                                    multiSelectedIds = emptySet()
+                                    multiSelectMode = false
+                                }
+                                .padding(horizontal = 9.dp, vertical = 6.dp)
+                        )
+                        Text(
+                            "Copy",
+                            color = Color(0xFFBFC0C8),
+                            fontSize = 10.sp,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(5.dp))
+                                .background(Color(0xFF303037))
+                                .clickable { onCopyClips(multiSelectedIds.toList()) }
+                                .padding(horizontal = 9.dp, vertical = 6.dp)
+                        )
+                        Text(
+                            "Delete selected",
+                            color = Color(0xFFFF8A8A),
+                            fontSize = 10.sp,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(5.dp))
+                                .background(Color(0xFF3A2428))
+                                .clickable {
+                                    onDeleteClips(multiSelectedIds.toList())
+                                    multiSelectedIds = emptySet()
+                                    multiSelectMode = false
+                                }
+                                .padding(horizontal = 9.dp, vertical = 6.dp)
+                        )
+                    }
                     Text(
-                        "Copy",
+                        "Paste",
                         color = Color(0xFFBFC0C8),
                         fontSize = 10.sp,
                         modifier = Modifier
                             .clip(RoundedCornerShape(5.dp))
                             .background(Color(0xFF303037))
-                            .clickable { onCopyClips(multiSelectedIds.toList()) }
-                            .padding(horizontal = 9.dp, vertical = 6.dp)
-                    )
-                    Text(
-                        "Delete selected",
-                        color = Color(0xFFFF8A8A),
-                        fontSize = 10.sp,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(5.dp))
-                            .background(Color(0xFF3A2428))
-                            .clickable {
-                                onDeleteClips(multiSelectedIds.toList())
-                                multiSelectedIds = emptySet()
-                                multiSelectMode = false
-                            }
+                            .clickable { onPasteClips() }
                             .padding(horizontal = 9.dp, vertical = 6.dp)
                     )
                 }
-                Text(
-                    "Paste",
-                    color = Color(0xFFBFC0C8),
-                    fontSize = 10.sp,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(5.dp))
-                        .background(Color(0xFF303037))
-                        .clickable { onPasteClips() }
-                        .padding(horizontal = 9.dp, vertical = 6.dp)
-                )
-            }
 
-            // Compact zoom controls complement pinch-to-zoom.
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 4.dp, vertical = 2.dp),
-                horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    "−",
-                    color = Color(0xFFBFC0C8),
-                    fontSize = 17.sp,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(5.dp))
-                        .background(Color(0xFF29292F))
-                        .clickable { onZoom(0.8f) }
-                        .padding(horizontal = 11.dp, vertical = 2.dp)
-                )
-                Text(
-                    "＋",
-                    color = Color(0xFFBFC0C8),
-                    fontSize = 15.sp,
-                    modifier = Modifier
-                        .padding(start = 5.dp)
-                        .clip(RoundedCornerShape(5.dp))
-                        .background(Color(0xFF29292F))
-                        .clickable { onZoom(1.25f) }
-                        .padding(horizontal = 10.dp, vertical = 3.dp)
-                )
-                Text(
-                    "Fit",
-                    color = Color(0xFF35D6C8),
-                    fontSize = 10.sp,
-                    modifier = Modifier
-                        .padding(start = 5.dp)
-                        .clip(RoundedCornerShape(5.dp))
-                        .background(Color(0xFF203432))
-                        .clickable {
-                            val viewportDp = viewportWidthPx / density.density
-                            val durationSeconds = (total.coerceAtLeast(1000L) / 1000f)
-                            val fitScale = (viewportDp * 0.82f / durationSeconds)
-                                .coerceIn(6f, 200f)
-                            onZoom(fitScale / safeDpPerSecond)
-                        }
-                        .padding(horizontal = 10.dp, vertical = 5.dp)
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        "−",
+                        color = Color(0xFFBFC0C8),
+                        fontSize = 17.sp,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(5.dp))
+                            .background(Color(0xFF29292F))
+                            .clickable { onZoom(0.8f) }
+                            .padding(horizontal = 9.dp, vertical = 2.dp)
+                    )
+                    Text(
+                        "＋",
+                        color = Color(0xFFBFC0C8),
+                        fontSize = 15.sp,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(5.dp))
+                            .background(Color(0xFF29292F))
+                            .clickable { onZoom(1.25f) }
+                            .padding(horizontal = 8.dp, vertical = 3.dp)
+                    )
+                    Text(
+                        "Fit",
+                        color = Color(0xFF35D6C8),
+                        fontSize = 10.sp,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(5.dp))
+                            .background(Color(0xFF203432))
+                            .clickable {
+                                val viewportDp = viewportWidthPx / density.density
+                                val durationSeconds = (total.coerceAtLeast(1000L) / 1000f)
+                                val fitScale = (viewportDp * 0.82f / durationSeconds)
+                                    .coerceIn(6f, 200f)
+                                onZoom(fitScale / safeDpPerSecond)
+                            }
+                            .padding(horizontal = 9.dp, vertical = 5.dp)
+                    )
+                }
             }
 
             // Time ruler: horizontal scrubbing and pinch zoom.
