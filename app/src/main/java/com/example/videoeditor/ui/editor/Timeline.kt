@@ -298,7 +298,7 @@ fun Timeline(
                     }
                 }
 
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(2.dp))
 
             // ---------------------------------------------------------
             // Text track
