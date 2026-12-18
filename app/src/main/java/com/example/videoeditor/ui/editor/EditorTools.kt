@@ -200,7 +200,6 @@ fun ToolPanel(state: EditorUiState, vm: EditorViewModel, maxPanelHeight: android
         EditorPanel.TextEdit -> "Text"
         EditorPanel.Filter -> "Filters"
         EditorPanel.Adjust -> "Adjust"
-        EditorPanel.Ratio -> "Ratio"
         EditorPanel.Transform -> "Transform"
         EditorPanel.Transition -> "Transition"
         EditorPanel.Stickers -> "Stickers"
@@ -243,7 +242,6 @@ fun ToolPanel(state: EditorUiState, vm: EditorViewModel, maxPanelHeight: android
             }
             EditorPanel.Filter -> if (clip != null) FilterPanel(clip.look.filter, vm)
             EditorPanel.Adjust -> if (clip != null) AdjustPanel(clip.id, clip.look, vm)
-            EditorPanel.Ratio -> RatioPanel(state.project.aspect, vm)
             EditorPanel.None -> Unit
         }
         Spacer(Modifier.height(8.dp))
@@ -720,14 +718,5 @@ private fun AdjustRow(label: String, value: Float, onChange: (Float) -> Unit, on
         Text(label, fontSize = 12.sp, modifier = Modifier.width(84.dp))
         Slider(value = value, onValueChange = onChange, valueRange = -1f..1f, onValueChangeFinished = onFinished, modifier = Modifier.weight(1f))
         Text("${(value * 100).roundToInt()}", fontSize = 12.sp, modifier = Modifier.width(36.dp))
-    }
-}
-
-@Composable
-private fun RatioPanel(current: AspectOption, vm: EditorViewModel) {
-    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        AspectOption.entries.forEach { a ->
-            FilterChip(selected = a == current, onClick = { vm.setAspect(a) }, label = { Text(a.label) })
-        }
     }
 }

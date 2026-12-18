@@ -11,7 +11,6 @@ import com.example.videoeditor.domain.editing.SrtParser
 import com.example.videoeditor.domain.editing.TimelineOps
 import com.example.videoeditor.domain.editing.MultiTrackTimelineOps
 import com.example.videoeditor.domain.editing.Transitions
-import com.example.videoeditor.domain.model.AspectOption
 import com.example.videoeditor.domain.model.Clip
 import com.example.videoeditor.domain.model.EditProject
 import com.example.videoeditor.domain.model.ExportResolution
@@ -43,7 +42,7 @@ import java.util.Date
 import java.util.Locale
 import java.util.UUID
 
-enum class EditorPanel { None, Speed, Volume, Audio, TextEdit, Filter, Adjust, Ratio, Transform, Transition, Stickers, Captions }
+enum class EditorPanel { None, Speed, Volume, Audio, TextEdit, Filter, Adjust, Transform, Transition, Stickers, Captions }
 
 data class EditorUiState(
     val isLoading: Boolean = false,
@@ -192,13 +191,12 @@ class EditorViewModel(
     // ---- saving -------------------------------------------------------------------------
 
     /** Saves right away. Also called when leaving the editor or the app goes to the background. */
-    fun saveNow(manual: Boolean = false) {
+    fun saveNow() {
         val project = _state.value.project
         if (project.clips.isEmpty() && project.timelineTracks.none { it.clips.isNotEmpty() }) return
         saveJob?.cancel()
         viewModelScope.launch {
             projects.save(projectId, projectName, project) // IO
-            if (manual) post("Project saved")
         }
     }
 
@@ -775,8 +773,6 @@ class EditorViewModel(
             _position.value = start
         }
     }
-
-    fun setAspect(aspect: AspectOption) = commit(_state.value.project.copy(aspect = aspect))
 
     // ---- undo / redo --------------------------------------------------------------------
 
