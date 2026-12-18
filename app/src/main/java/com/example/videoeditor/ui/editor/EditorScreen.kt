@@ -150,8 +150,16 @@ fun EditorScreen(
         // Allocate the screen like a mobile editing workstation: compact stage,
         // generous timeline, and a persistent tool dock.
         val workspaceHeight = maxHeight
-        val previewStageHeight = (workspaceHeight * 0.40f).coerceIn(170.dp, 360.dp)
-        val timelineHeight = (workspaceHeight * 0.28f).coerceIn(184.dp, 248.dp)
+        val panelOpen = state.panel != EditorPanel.None
+        // When a tool is open, reclaim space from the preview and timeline so the
+        // controls, editing panel and persistent dock all remain visible together.
+        val previewStageHeight = (
+            workspaceHeight * if (panelOpen) 0.30f else 0.40f
+        ).coerceIn(if (panelOpen) 132.dp else 170.dp, if (panelOpen) 260.dp else 360.dp)
+        val timelineHeight = (
+            workspaceHeight * if (panelOpen) 0.22f else 0.28f
+        ).coerceIn(if (panelOpen) 112.dp else 184.dp, if (panelOpen) 190.dp else 248.dp)
+        val toolPanelMaxHeight = (workspaceHeight * 0.22f).coerceIn(112.dp, 184.dp)
 
         if (state.isLoading) {
             CircularProgressIndicator(Modifier.align(Alignment.Center))
@@ -257,7 +265,7 @@ fun EditorScreen(
                 )
 
                 if (state.panel != EditorPanel.None) {
-                    ToolPanel(state, viewModel)
+                    ToolPanel(state, viewModel, toolPanelMaxHeight)
                 }
                 // Keep the category dock visible while a tool panel is open,
                 // matching the persistent bottom navigation in mobile editors.
