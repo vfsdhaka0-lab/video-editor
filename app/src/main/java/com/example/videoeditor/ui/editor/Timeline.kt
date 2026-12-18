@@ -649,6 +649,9 @@ private fun TrackClipBlock(
         mutableFloatStateOf(0f)
     }
 
+    val context = LocalContext.current
+    val density = LocalDensity.current
+
     Box(
         modifier
             .offset {
@@ -669,15 +672,11 @@ private fun TrackClipBlock(
                                 val newStart = (
                                     startMs + dragDx / pxPerMs
                                 ).toLong().coerceAtLeast(0L)
-
                                 onMove(newStart)
                             }
-
                             dragDx = 0f
                         },
-                        onDragCancel = {
-                            dragDx = 0f
-                        }
+                        onDragCancel = { dragDx = 0f }
                     ) { change, amount ->
                         change.consume()
                         dragDx += amount
@@ -696,23 +695,62 @@ private fun TrackClipBlock(
             )
             .then(
                 if (selected) {
-                    Modifier.border(
-                        1.5.dp,
-                        Color.White,
-                        RoundedCornerShape(5.dp)
-                    )
-                } else {
-                    Modifier
-                }
+                    Modifier.border(1.5.dp, Color.White, RoundedCornerShape(5.dp))
+                } else Modifier
             ),
         contentAlignment = Alignment.CenterStart
     ) {
+        if (track.type == TimelineTrackType.Video) {
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+                val tileWidth = 56.dp
+                val count = ceil(
+                    with(density) { maxWidth.toPx() } /
+                        with(density) { tileWidth.toPx() }
+                ).toInt().coerceIn(1, 80)
+                Row(Modifier.fillMaxSize()) {
+                    repeat(count) { index ->
+                        val frameMs = (
+                            placed.clip.trimStartMs +
+                                (index * 900L * placed.clip.speed).toLong()
+                        ).coerceIn(
+                            placed.clip.trimStartMs,
+                            (placed.clip.trimEndMs - 1L).coerceAtLeast(placed.clip.trimStartMs)
+                        )
+                        val request = remember(placed.clip.uri, frameMs) {
+                            ImageRequest.Builder(context)
+                                .data(placed.clip.uri)
+                                .videoFrameMillis(frameMs)
+                                .size(160)
+                                .build()
+                        }
+                        AsyncImage(
+                            model = request,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .width(tileWidth)
+                                .fillMaxHeight()
+                        )
+                    }
+                }
+            }
+        } else {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(Color(0xFF1C6B5E))
+            )
+        }
+
         Text(
             placed.clip.name,
             color = Color.White,
             fontSize = 9.sp,
             maxLines = 1,
-            modifier = Modifier.padding(horizontal = 4.dp)
+            modifier = Modifier
+                .padding(horizontal = 4.dp)
+                .background(Color.Black.copy(alpha = 0.48f), RoundedCornerShape(3.dp))
+                .padding(horizontal = 3.dp, vertical = 1.dp)
         )
     }
 }
