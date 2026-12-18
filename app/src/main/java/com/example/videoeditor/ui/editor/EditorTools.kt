@@ -342,7 +342,6 @@ private fun StickerPanel(state: EditorUiState, vm: EditorViewModel) {
         uri?.let { vm.addImageSticker(it.toString()) }
     }
     val sticker = state.project.stickers.firstOrNull { it.id == state.selectedStickerId }
-    val total = maxOf(state.project.totalDurationMs, 1000L).toFloat()
 
     Column(
         Modifier.heightIn(max = 250.dp).verticalScroll(rememberScrollState()),
@@ -381,17 +380,7 @@ private fun StickerPanel(state: EditorUiState, vm: EditorViewModel) {
                     modifier = Modifier.weight(1f),
                 )
             }
-            Text("Visible from ${formatDuration(sticker.startMs)} to ${formatDuration(sticker.endMs)}", fontSize = 12.sp, color = Color(0xFFB5B5BC))
-            RangeSlider(
-                value = sticker.startMs.toFloat()..sticker.endMs.toFloat(),
-                onValueChange = { r ->
-                    val start = r.start.coerceAtMost(total - 300f)
-                    val end = maxOf(r.endInclusive, start + 300f)
-                    vm.editSticker(sticker.id) { it.copy(startMs = start.toLong(), endMs = end.toLong()) }
-                },
-                valueRange = 0f..total,
-            )
-            OutlinedButton(onClick = { vm.deleteSticker(sticker.id) }) { Text("Delete sticker") }
+            OutlinedButton(onClick = { vm.deleteSticker(sticker.id) }) { Text("Delete") }
         }
     }
 }
