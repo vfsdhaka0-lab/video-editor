@@ -492,13 +492,6 @@ fun Timeline(
                                                 } else multiSelectedIds + placed.clip.id
                                             } else onSelectClip(placed.clip.id)
                                         },
-                                        onMove = { newStart ->
-                                            onMoveTimelineClip(
-                                                placed.clip.id,
-                                                track.id,
-                                                newStart
-                                            )
-                                        }
                                     )
                                 }
                             }
@@ -788,7 +781,7 @@ private fun TrackClipBlock(
 ) {
     var dragDx by remember(placed.clip.id, startMs) { mutableFloatStateOf(0f) }
     var dragDy by remember(placed.clip.id, startMs) { mutableFloatStateOf(0f) }
-    var snapGuideDx by remember(placed.clip.id, startMs) { mutableFloatStateOf<Float?>(null) }
+    var snapGuideDx by remember(placed.clip.id, startMs) { mutableStateOf<Float?>(null) }
 
     val context = LocalContext.current
     val density = LocalDensity.current
