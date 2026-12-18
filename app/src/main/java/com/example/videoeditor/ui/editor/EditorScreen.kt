@@ -238,6 +238,7 @@ fun EditorScreen(
                     onToggleTimelineTrackLock = viewModel::setTimelineTrackLocked,
                     onToggleTimelineTrackHidden = viewModel::setTimelineTrackHidden,
                     onToggleTimelineTrackMuted = viewModel::setTimelineTrackMuted,
+                    onDeleteClips = viewModel::deleteClips,
                     modifier = Modifier.height(176.dp),
                 )
 
