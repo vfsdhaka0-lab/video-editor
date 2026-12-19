@@ -87,10 +87,14 @@ fun EditorWorkspaceScreen(
                 Box(
                     Modifier.fillMaxHeight(0.96f).aspectRatio(9f / 16f)
                         .clip(RoundedCornerShape(1.dp))
-                        .background(Color(0xFF17171B))
+                        .background(if (hasVideoClips) Color(0xFF17171B) else Color.Black)
                         .border(1.dp, Color(0xFF29292F)),
                     contentAlignment = Alignment.Center,
-                ) { Text("Preview", color = Color(0xFF777780), fontSize = 13.sp) }
+                ) {
+                    if (hasVideoClips) {
+                        Text("Preview", color = Color(0xFF777780), fontSize = 13.sp)
+                    }
+                }
             }
             // The play control is anchored to the exact horizontal center, independent of side controls.
             Box(Modifier.fillMaxWidth().height(46.dp)) {
