@@ -112,7 +112,7 @@ fun EditorWorkspaceScreen(onBack: () -> Unit, onAddClips: () -> Unit) {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(17.dp),
                 ) {
-                    Icon(Icons.AutoMirrored.Filled.Undo, "Undo", tint = Color.White, modifier = Modifier.size(22.dp))
+                    Icon(Icons.AutoMirrored.Filled.Undo, "Undo", tint = Color.White, modifier = Modifier.size(19.dp))
                     Icon(Icons.AutoMirrored.Filled.Redo, "Redo", tint = EditorMuted, modifier = Modifier.size(22.dp))
                 }
             }
@@ -135,18 +135,21 @@ fun EditorWorkspaceScreen(onBack: () -> Unit, onAddClips: () -> Unit) {
                 }
             }
             Box(Modifier.fillMaxWidth().weight(1f)) {
-                Row(Modifier.fillMaxSize()) {
+                BoxWithConstraints(Modifier.fillMaxSize()) {
+                    val playheadX = maxWidth / 2
+                    Row(Modifier.fillMaxSize()) {
                     Column(
-                        Modifier.width(112.dp).fillMaxHeight().padding(start = 7.dp, end = 3.dp),
+                        Modifier.width(playheadX).fillMaxHeight().padding(end = 8.dp),
+                        horizontalAlignment = Alignment.End,
                         verticalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
                         Row(
                             Modifier.weight(1.55f).fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.End,
                         ) {
                             Column(
-                                Modifier.width(40.dp),
+                                Modifier.width(32.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.Center,
                             ) {
@@ -156,7 +159,7 @@ fun EditorWorkspaceScreen(onBack: () -> Unit, onAddClips: () -> Unit) {
                                 Text("clip", color = EditorMuted, fontSize = 9.sp)
                             }
                             Box(
-                                Modifier.size(width = 46.dp, height = 50.dp)
+                                Modifier.size(width = 48.dp, height = 50.dp)
                                     .clip(RoundedCornerShape(7.dp))
                                     .background(Color(0xFF34343A)),
                                 contentAlignment = Alignment.Center,
@@ -178,10 +181,11 @@ fun EditorWorkspaceScreen(onBack: () -> Unit, onAddClips: () -> Unit) {
                         Modifier.weight(1f).fillMaxHeight().padding(end = 5.dp),
                         verticalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
-                        TimelineLaneFromPlayhead(Modifier.weight(1.55f), Color(0xFF35353A), "▶  Main video clips", onAddClips)
+                        TimelineLaneFromPlayhead(Modifier.weight(1.55f), Color(0xFF35353A), "▶  Main video clips", onAddClips, showAdd = true)
                         TimelineLaneFromPlayhead(Modifier.weight(1f), Color(0xFF34343A), "▧  Overlay clips", onAddClips)
                         TimelineLaneFromPlayhead(Modifier.weight(1f), Color(0xFF087D91), "♫  Audio waveform", onAddClips)
                         TimelineLaneFromPlayhead(Modifier.weight(1f), Color(0xFFB66A08), "T  Text", onAddClips)
+                    }
                     }
                 }
                 // Fixed centered playhead, as in the supplied reference.
@@ -255,7 +259,7 @@ private fun RailIconRow(
 ) {
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
         Box(
-            Modifier.size(40.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xFF25252A)),
+            Modifier.size(32.dp).clip(RoundedCornerShape(5.dp)).background(Color(0xFF25252A)),
             contentAlignment = Alignment.Center,
         ) {
             Icon(icon, contentDescription = description, tint = EditorMuted, modifier = Modifier.size(22.dp))
@@ -270,19 +274,25 @@ private fun TimelineLaneFromPlayhead(
     color: Color,
     title: String,
     onClick: () -> Unit,
+    showAdd: Boolean = false,
 ) {
-    BoxWithConstraints(modifier.fillMaxWidth()) {
-        val laneWidth = maxWidth
-        Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-            // Calculate the leading space from the left control rail so clips meet the centered playhead.
-            Spacer(Modifier.width(((laneWidth - 107.dp) / 2).coerceAtLeast(0.dp)))
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(4.dp))
+                .background(color).clickable(onClick = onClick),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            Text(title, color = Color.White, fontSize = 10.sp, maxLines = 1,
+                modifier = Modifier.padding(horizontal = 7.dp))
+        }
+        if (showAdd) {
+            Spacer(Modifier.width(5.dp))
             Box(
-                Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(4.dp))
-                    .background(color).clickable(onClick = onClick),
-                contentAlignment = Alignment.CenterStart,
+                Modifier.size(32.dp).clip(RoundedCornerShape(5.dp))
+                    .background(Color.White).clickable(onClick = onClick),
+                contentAlignment = Alignment.Center,
             ) {
-                Text(title, color = Color.White, fontSize = 10.sp, maxLines = 1,
-                    modifier = Modifier.padding(horizontal = 7.dp))
+                Text("+", color = Color(0xFF17171B), fontSize = 25.sp, fontWeight = FontWeight.Light)
             }
         }
     }
