@@ -244,16 +244,18 @@ fun EditorWorkspaceScreen(
                                     modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 3.dp))
                             }
                         }
-                        if (savedOverlayItems.isNotEmpty()) {
-                            RailIconRow(Modifier.height(40.dp), Icons.Default.Image, "Overlay") {
-                                expandedLane = "Overlay"
+                        if (expandedLane == null) {
+                            if (savedOverlayItems.isNotEmpty()) {
+                                RailIconRow(Modifier.height(40.dp), Icons.Default.Image, "Overlay") {
+                                    expandedLane = "Overlay"
+                                }
                             }
-                        }
-                        RailIconRow(Modifier.height(40.dp), Icons.Default.MusicNote, "Audio") {
-                            expandedLane = "Audio"
-                        }
-                        RailIconRow(Modifier.height(40.dp), Icons.Default.TextFields, "Text") {
-                            expandedLane = "Text"
+                            RailIconRow(Modifier.height(40.dp), Icons.Default.MusicNote, "Audio") {
+                                expandedLane = "Audio"
+                            }
+                            RailIconRow(Modifier.height(40.dp), Icons.Default.TextFields, "Text") {
+                                expandedLane = "Text"
+                            }
                         }
                     }
                     Column(
@@ -264,10 +266,10 @@ fun EditorWorkspaceScreen(
                             Column(
                                 Modifier.fillMaxSize().verticalScroll(rememberScrollState())
                                     .clickable { expandedLane = null },
-                                verticalArrangement = Arrangement.spacedBy(5.dp),
+                                verticalArrangement = Arrangement.spacedBy(3.dp),
                             ) {
                                 TimelineLaneFromPlayhead(
-                                    Modifier.height(42.dp), Color(0xFF35353A),
+                                    Modifier.height(52.dp), Color(0xFF35353A),
                                     "▶  Main video clips", {
                                         selectedTimelineItem = if (selectedTimelineItem == "video") null else "video"
                                     }, showAdd = true, selected = selectedTimelineItem == "video",
@@ -277,23 +279,23 @@ fun EditorWorkspaceScreen(
                                     "Audio" -> {
                                         if (savedAudioName != null) {
                                             TimelineItemBar(
-                                                Modifier.height(42.dp), Color(0xFF087D91),
+                                                Modifier.height(40.dp), Color(0xFF087D91),
                                                 savedAudioName, 0L, savedAudioDurationMs,
                                                 timelineDurationMs, "audio", selectedTimelineItem == "audio"
                                             ) { selectedTimelineItem = if (selectedTimelineItem == "audio") null else "audio" }
                                         } else {
-                                            EmptyAddLane(Modifier.height(42.dp), "♫  Add audio",
+                                            EmptyAddLane(Modifier.height(40.dp), "♫  Add audio",
                                                 onClick = { audioPicker.launch(arrayOf("audio/*")) })
                                         }
                                     }
                                     "Text" -> {
                                         if (savedTextItems.isEmpty()) {
-                                            EmptyAddLane(Modifier.height(42.dp), "T  Add text",
+                                            EmptyAddLane(Modifier.height(40.dp), "T  Add text",
                                                 onClick = { draftText = ""; showAddText = true })
                                         } else {
                                             savedTextItems.forEach { item ->
                                                 TimelineItemBar(
-                                                    Modifier.height(42.dp), Color(0xFFB66A08),
+                                                    Modifier.height(40.dp), Color(0xFFB66A08),
                                                     item.text, item.startMs, item.endMs - item.startMs,
                                                     timelineDurationMs, item.id,
                                                     selectedTimelineItem == item.id
@@ -310,7 +312,7 @@ fun EditorWorkspaceScreen(
                                         } else {
                                             savedOverlayItems.forEach { item ->
                                                 TimelineItemBar(
-                                                    Modifier.height(42.dp), Color(0xFF7650A8),
+                                                    Modifier.height(40.dp), Color(0xFF7650A8),
                                                     item.content.substringAfterLast('/').take(24),
                                                     item.startMs, item.endMs - item.startMs,
                                                     timelineDurationMs, item.id,
@@ -318,7 +320,7 @@ fun EditorWorkspaceScreen(
                                                 ) { selectedTimelineItem = if (selectedTimelineItem == item.id) null else item.id }
                                             }
                                             EmptyAddLane(
-                                                Modifier.height(36.dp), "+  Add overlay",
+                                                Modifier.height(40.dp), "+  Add overlay",
                                                 onClick = { overlayPicker.launch(arrayOf("image/*", "video/*")) }
                                             )
                                         }
