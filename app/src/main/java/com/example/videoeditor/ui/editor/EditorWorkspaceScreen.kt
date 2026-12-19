@@ -139,7 +139,7 @@ fun EditorWorkspaceScreen(onBack: () -> Unit, onAddClips: () -> Unit) {
                     val playheadX = maxWidth / 2
                     Row(Modifier.fillMaxSize()) {
                     Column(
-                        Modifier.width(playheadX).fillMaxHeight().padding(end = 8.dp),
+                        Modifier.width(playheadX).fillMaxHeight().padding(end = 14.dp),
                         horizontalAlignment = Alignment.End,
                         verticalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
@@ -154,9 +154,9 @@ fun EditorWorkspaceScreen(onBack: () -> Unit, onAddClips: () -> Unit) {
                                 verticalArrangement = Arrangement.Center,
                             ) {
                                 Icon(Icons.Default.VolumeOff, contentDescription = "Mute clip",
-                                    tint = EditorMuted, modifier = Modifier.size(23.dp))
-                                Text("Mute", color = EditorMuted, fontSize = 9.sp)
-                                Text("clip", color = EditorMuted, fontSize = 9.sp)
+                                    tint = EditorMuted, modifier = Modifier.size(22.dp))
+                                Text("Mute\nclip", color = EditorMuted, fontSize = 8.sp,
+                                    lineHeight = 8.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                             }
                             Box(
                                 Modifier.size(width = 48.dp, height = 50.dp)
@@ -264,7 +264,6 @@ private fun RailIconRow(
         ) {
             Icon(icon, contentDescription = description, tint = EditorMuted, modifier = Modifier.size(22.dp))
         }
-        Spacer(Modifier.width(5.dp))
     }
 }
 
