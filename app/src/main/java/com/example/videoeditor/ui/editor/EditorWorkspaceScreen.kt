@@ -381,15 +381,6 @@ fun EditorWorkspaceScreen(
             }
         }
 
-        if (expandedLane != null) {
-            Text(
-                "Multi-track: $expandedLane  ·  tap empty timeline to return",
-                color = EditorMuted, fontSize = 9.sp,
-                modifier = Modifier.fillMaxWidth().background(EditorPanel)
-                    .clickable { expandedLane = null }.padding(horizontal = 12.dp, vertical = 3.dp)
-            )
-        }
-
         if (showAddText) {
             AlertDialog(
                 onDismissRequest = { showAddText = false },
