@@ -13,6 +13,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import com.example.videoeditor.domain.model.EditProject
 import com.example.videoeditor.domain.model.MusicTrack
 import com.example.videoeditor.domain.model.TextItem
+import com.example.videoeditor.domain.model.StickerItem
+import com.example.videoeditor.domain.model.StickerKind
 import kotlinx.coroutines.launch
 import java.util.UUID
 import com.example.videoeditor.ui.CrashReportScreen
@@ -50,10 +52,6 @@ class MainActivity : ComponentActivity() {
                             EditProject()
                         }
                         editorHasContent = activeProject.clips.isNotEmpty() ||
-                            activeProject.texts.isNotEmpty() ||
-                            activeProject.stickers.isNotEmpty() ||
-                            activeProject.music != null ||
-                            activeProject.timelineTracks.any { it.clips.isNotEmpty() } ||
                             container.selection.videos.isNotEmpty()
                     }
                 }
@@ -90,6 +88,7 @@ class MainActivity : ComponentActivity() {
                         savedAudioName = activeProject.music?.name,
                         savedAudioDurationMs = activeProject.music?.durationMs ?: 0L,
                         savedTextItems = activeProject.texts,
+                        savedOverlayItems = activeProject.stickers,
                         timelineDurationMs = activeProject.timelineDurationMs,
                         onAddAudio = { uri, name, durationMs ->
                             val updated = activeProject.copy(music = MusicTrack(uri, name, durationMs))
@@ -104,6 +103,20 @@ class MainActivity : ComponentActivity() {
                                     text = value,
                                     startMs = 0L,
                                     endMs = 5_000L,
+                                )
+                            )
+                            activeProject = updated
+                            val id = activeProjectId ?: UUID.randomUUID().toString().also { activeProjectId = it }
+                            scope.launch { container.projectRepository.save(id, "Untitled project", updated) }
+                        },
+                        onAddOverlay = { uri, name ->
+                            val updated = activeProject.copy(
+                                stickers = activeProject.stickers + StickerItem(
+                                    id = UUID.randomUUID().toString(),
+                                    kind = StickerKind.Image,
+                                    content = uri,
+                                    startMs = 0L,
+                                    endMs = activeProject.timelineDurationMs.coerceAtLeast(5_000L),
                                 )
                             )
                             activeProject = updated
