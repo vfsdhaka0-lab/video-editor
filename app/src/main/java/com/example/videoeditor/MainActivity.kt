@@ -88,9 +88,11 @@ class MainActivity : ComponentActivity() {
                         onAddClips = { screen = Screen.AddMore },
                         hasVideoClips = editorHasContent,
                         savedAudioName = activeProject.music?.name,
-                        savedTextItems = activeProject.texts.map { it.text },
-                        onAddAudio = { uri, name ->
-                            val updated = activeProject.copy(music = MusicTrack(uri, name))
+                        savedAudioDurationMs = activeProject.music?.durationMs ?: 0L,
+                        savedTextItems = activeProject.texts,
+                        timelineDurationMs = activeProject.timelineDurationMs,
+                        onAddAudio = { uri, name, durationMs ->
+                            val updated = activeProject.copy(music = MusicTrack(uri, name, durationMs))
                             activeProject = updated
                             val id = activeProjectId ?: UUID.randomUUID().toString().also { activeProjectId = it }
                             scope.launch { container.projectRepository.save(id, "Untitled project", updated) }

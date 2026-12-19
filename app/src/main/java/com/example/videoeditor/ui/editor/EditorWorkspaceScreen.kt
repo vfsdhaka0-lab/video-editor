@@ -4,8 +4,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Redo
@@ -23,6 +25,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import com.example.videoeditor.domain.model.TextItem
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -33,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import android.content.Intent
 import android.net.Uri
+import android.media.MediaMetadataRetriever
 
 private val EditorBlack = Color(0xFF08080A)
 private val EditorPanel = Color(0xFF19191D)
@@ -58,12 +62,16 @@ fun EditorWorkspaceScreen(
     onAddClips: () -> Unit,
     hasVideoClips: Boolean = true,
     savedAudioName: String? = null,
-    savedTextItems: List<String> = emptyList(),
-    onAddAudio: (String, String) -> Unit = { _, _ -> },
+    savedAudioDurationMs: Long = 0L,
+    savedTextItems: List<TextItem> = emptyList(),
+    timelineDurationMs: Long = 0L,
+    onAddAudio: (String, String, Long) -> Unit = { _, _, _ -> },
     onAddText: (String) -> Unit = {},
 ) {
     var selectedTool by remember { mutableStateOf(-1) }
     var isPlaying by remember { mutableStateOf(false) }
+    var expandedLane by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedTimelineItem by rememberSaveable { mutableStateOf<String?>(null) }
     var showAddText by remember { mutableStateOf(false) }
     var draftText by remember { mutableStateOf("") }
     val context = LocalContext.current
@@ -78,7 +86,14 @@ fun EditorWorkspaceScreen(
             }
             val name = uri.lastPathSegment?.substringAfterLast('/')?.substringAfterLast(':')
                 ?.takeIf { it.isNotBlank() } ?: "Audio"
-            onAddAudio(uri.toString(), name)
+            val duration = runCatching {
+                MediaMetadataRetriever().use { retriever ->
+                    retriever.setDataSource(context, uri)
+                    retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
+                        ?.toLongOrNull() ?: 0L
+                }
+            }.getOrDefault(0L)
+            onAddAudio(uri.toString(), name, duration)
         }
     }
 
@@ -212,16 +227,65 @@ fun EditorWorkspaceScreen(
                             }
                         }
                         if (hasVideoClips) {
-                            RailIconRow(Modifier.weight(1f), Icons.Default.Image, "Overlay")
+                            RailIconRow(Modifier.weight(1f), Icons.Default.Image, "Overlay") {
+                                expandedLane = "Overlay"
+                            }
                         }
-                        RailIconRow(Modifier.weight(1f), Icons.Default.MusicNote, "Audio")
-                        RailIconRow(Modifier.weight(1f), Icons.Default.TextFields, "Text")
+                        RailIconRow(Modifier.weight(1f), Icons.Default.MusicNote, "Audio") {
+                            expandedLane = "Audio"
+                        }
+                        RailIconRow(Modifier.weight(1f), Icons.Default.TextFields, "Text") {
+                            expandedLane = "Text"
+                        }
                     }
                     Column(
                         Modifier.weight(1f).fillMaxHeight().padding(end = 5.dp),
                         verticalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
-                        if (hasVideoClips) {
+                        if (expandedLane != null) {
+                            Column(
+                                Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                                verticalArrangement = Arrangement.spacedBy(5.dp),
+                            ) {
+                                TimelineLaneFromPlayhead(
+                                    Modifier.height(42.dp), Color(0xFF35353A),
+                                    "▶  Main video clips", onAddClips, showAdd = true
+                                )
+                                when (expandedLane) {
+                                    "Audio" -> {
+                                        if (savedAudioName != null) {
+                                            TimelineItemBar(
+                                                Modifier.height(42.dp), Color(0xFF087D91),
+                                                savedAudioName, 0L, savedAudioDurationMs,
+                                                timelineDurationMs, "audio", selectedTimelineItem == "audio"
+                                            ) { selectedTimelineItem = "audio" }
+                                        } else {
+                                            EmptyAddLane(Modifier.height(42.dp), "♫  Add audio",
+                                                onClick = { audioPicker.launch(arrayOf("audio/*")) })
+                                        }
+                                    }
+                                    "Text" -> {
+                                        if (savedTextItems.isEmpty()) {
+                                            EmptyAddLane(Modifier.height(42.dp), "T  Add text",
+                                                onClick = { draftText = ""; showAddText = true })
+                                        } else {
+                                            savedTextItems.forEach { item ->
+                                                TimelineItemBar(
+                                                    Modifier.height(42.dp), Color(0xFFB66A08),
+                                                    item.text, item.startMs, item.endMs - item.startMs,
+                                                    timelineDurationMs, item.id,
+                                                    selectedTimelineItem == item.id
+                                                ) { selectedTimelineItem = item.id }
+                                            }
+                                        }
+                                    }
+                                    else -> EmptyAddLane(
+                                        Modifier.height(42.dp), "▧  Add overlay",
+                                        onClick = onAddClips
+                                    )
+                                }
+                            }
+                        } else if (hasVideoClips) {
                             TimelineLaneFromPlayhead(
                                 Modifier.weight(1.55f), Color(0xFF35353A),
                                 "▶  Main video clips", onAddClips, showAdd = true
@@ -230,26 +294,37 @@ fun EditorWorkspaceScreen(
                                 Modifier.weight(1f), Color(0xFF34343A),
                                 "▧  Overlay clips", onAddClips
                             )
-                            TimelineLaneFromPlayhead(
+                            TimelineItemBar(
                                 Modifier.weight(1f), Color(0xFF087D91),
-                                "♫  Audio waveform", onAddClips
+                                savedAudioName ?: "♫  Add audio", 0L, savedAudioDurationMs,
+                                timelineDurationMs, "audio", selectedTimelineItem == "audio",
+                                onClick = { expandedLane = "Audio" }
                             )
-                            TimelineLaneFromPlayhead(
-                                Modifier.weight(1f), Color(0xFFB66A08),
-                                "T  Text", onAddClips
-                            )
+                            if (savedTextItems.isEmpty()) {
+                                EmptyAddLane(Modifier.weight(1f), "T  Add text",
+                                    onClick = { expandedLane = "Text"; draftText = ""; showAddText = true })
+                            } else {
+                                TimelineItemBar(
+                                    Modifier.weight(1f), Color(0xFFB66A08),
+                                    savedTextItems.first().text, savedTextItems.first().startMs,
+                                    savedTextItems.first().endMs - savedTextItems.first().startMs,
+                                    timelineDurationMs, savedTextItems.first().id,
+                                    selectedTimelineItem == savedTextItems.first().id,
+                                    onClick = { expandedLane = "Text"; selectedTimelineItem = savedTextItems.first().id }
+                                )
+                            }
                         } else {
                             EmptyMainVideoLane(Modifier.weight(1.55f), onAddClips)
                             EmptyAddLane(
                                 Modifier.weight(1f),
                                 savedAudioName?.let { "♫  $it" } ?: "♫  Add audio",
-                                onClick = { audioPicker.launch(arrayOf("audio/*")) },
+                                onClick = { expandedLane = "Audio"; if (savedAudioName == null) audioPicker.launch(arrayOf("audio/*")) },
                                 hasContent = savedAudioName != null,
                             )
                             EmptyAddLane(
                                 Modifier.weight(1f),
-                                savedTextItems.lastOrNull()?.let { "T  $it" } ?: "T  Add text",
-                                onClick = { draftText = ""; showAddText = true },
+                                savedTextItems.lastOrNull()?.text?.let { "T  $it" } ?: "T  Add text",
+                                onClick = { expandedLane = "Text"; draftText = ""; showAddText = true },
                                 hasContent = savedTextItems.isNotEmpty(),
                             )
                         }
@@ -262,6 +337,15 @@ fun EditorWorkspaceScreen(
                         .background(Color.White)
                 )
             }
+        }
+
+        if (expandedLane != null) {
+            Text(
+                "Multi-track: $expandedLane  ·  tap empty timeline to return",
+                color = EditorMuted, fontSize = 9.sp,
+                modifier = Modifier.fillMaxWidth().background(EditorPanel)
+                    .clickable { expandedLane = null }.padding(horizontal = 12.dp, vertical = 3.dp)
+            )
         }
 
         if (showAddText) {
@@ -347,6 +431,41 @@ fun EditorWorkspaceScreen(
 }
 
 @Composable
+private fun TimelineItemBar(
+    modifier: Modifier,
+    color: Color,
+    label: String,
+    startMs: Long,
+    durationMs: Long,
+    totalDurationMs: Long,
+    itemId: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val safeTotal = totalDurationMs.coerceAtLeast(5_000L)
+    val startFraction = (startMs.toFloat() / safeTotal).coerceIn(0f, 0.95f)
+    val durationFraction = (durationMs.coerceAtLeast(1L).toFloat() / safeTotal)
+        .coerceIn(0.08f, 1f - startFraction)
+    Row(
+        modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Spacer(Modifier.fillMaxWidth(startFraction))
+        Box(
+            Modifier.fillMaxWidth(durationFraction).fillMaxHeight()
+                .clip(RoundedCornerShape(5.dp))
+                .background(color)
+                .then(if (selected) Modifier.border(2.dp, Color.White, RoundedCornerShape(5.dp)) else Modifier)
+                .combinedClickable(onClick = onClick, onLongClick = onClick),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            Text(label, color = Color.White, fontSize = 10.sp, maxLines = 1,
+                modifier = Modifier.padding(horizontal = 8.dp))
+        }
+    }
+}
+
+@Composable
 private fun EmptyMainVideoLane(modifier: Modifier, onAddClips: () -> Unit) {
     Box(modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
         Box(
@@ -382,10 +501,12 @@ private fun RailIconRow(
     modifier: Modifier,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     description: String,
+    onClick: () -> Unit,
 ) {
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
         Box(
-            Modifier.size(32.dp).clip(RoundedCornerShape(5.dp)).background(Color(0xFF25252A)),
+            Modifier.size(32.dp).clip(RoundedCornerShape(5.dp)).background(Color(0xFF25252A))
+                .clickable(onClick = onClick),
             contentAlignment = Alignment.Center,
         ) {
             Icon(icon, contentDescription = description, tint = EditorMuted, modifier = Modifier.size(22.dp))
