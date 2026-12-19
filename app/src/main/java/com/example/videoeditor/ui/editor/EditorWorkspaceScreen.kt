@@ -446,26 +446,93 @@ fun EditorWorkspaceScreen(
             }
         }
 
+        val audioExpanded = expandedLane == "Audio"
+        val audioClipSelected = audioExpanded && savedAudioName != null &&
+            selectedTimelineItem == "audio"
+        val bottomItems = when {
+            audioExpanded && audioClipSelected -> listOf(
+                EditorTool("Sounds", "♫", emptyList()),
+                EditorTool("Split", "Ⅱ", emptyList()),
+                EditorTool("Volume", "◖", emptyList()),
+                EditorTool("Fade", "▥", emptyList()),
+                EditorTool("Delete", "▤", emptyList()),
+                EditorTool("Audio generator", "♬", emptyList()),
+                EditorTool("Text to speech", "T", emptyList()),
+            )
+            audioExpanded -> listOf(
+                EditorTool("Extract", "▣", emptyList()),
+                EditorTool("Sounds", "♫", emptyList()),
+                EditorTool("Sound FX", "✧", emptyList()),
+                EditorTool("Record", "♩", emptyList()),
+                EditorTool("Audio generator", "♬", emptyList()),
+                EditorTool("Text to speech", "T", emptyList()),
+            )
+            else -> editorTools
+        }
         Row(
-            Modifier.fillMaxWidth().height(69.dp).background(Color(0xFF101014))
-                .horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp),
+            Modifier.fillMaxWidth().height(69.dp).background(Color(0xFF252529)),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceEvenly,
         ) {
-            editorTools.forEachIndexed { index, tool ->
-                val active = selectedTool == index
-                Column(
-                    Modifier.width(67.dp).fillMaxHeight().clickable {
-                        when (index) {
-                            4 -> { expandedLane = "Overlay"; selectedTool = -1 }
-                            else -> selectedTool = if (active) -1 else index
+            Box(
+                Modifier.padding(start = 9.dp).size(width = 48.dp, height = 56.dp)
+                    .clip(RoundedCornerShape(5.dp)).background(Color(0xFF39393F))
+                    .clickable {
+                        if (audioExpanded && audioClipSelected) {
+                            selectedTimelineItem = null
+                        } else if (audioExpanded) {
+                            expandedLane = null
+                        } else {
+                            selectedTool = -1
                         }
                     },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    Text(tool.glyph, color = if (active) EditorAccent else Color.White, fontSize = 21.sp)
-                    Spacer(Modifier.height(3.dp))
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    if (audioExpanded && audioClipSelected) "≪" else "‹",
+                    color = Color(0xFFBFC0C7), fontSize = 29.sp
+                )
+            }
+            Row(
+                Modifier.weight(1f).fillMaxHeight()
+                    .horizontalScroll(rememberScrollState()).padding(horizontal = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceEvenly,
+            ) {
+                bottomItems.forEachIndexed { index, tool ->
+                    val active = selectedTool == index && !audioExpanded
+                    Column(
+                        Modifier.width(67.dp).fillMaxHeight().clickable {
+                            if (audioExpanded) {
+                                when (tool.label) {
+                                    "Extract", "Sounds" -> {
+                                        if (audioClipSelected && tool.label == "Sounds") {
+                                            selectedTool = -1
+                                        } else if (savedAudioName == null || tool.label == "Extract") {
+                                            audioPicker.launch(arrayOf("audio/*"))
+                                        }
+                                    }
+                                    "Delete" -> selectedTimelineItem = null
+                                    else -> selectedTool = -1
+                                }
+                            } else {
+                                when (index) {
+                                    4 -> { expandedLane = "Overlay"; selectedTool = -1 }
+                                    else -> selectedTool = if (active) -1 else index
+                                }
+                            }
+                        },
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        Text(tool.glyph, color = if (active) EditorAccent else Color.White, fontSize = 21.sp)
+                        Spacer(Modifier.height(3.dp))
+                        Text(tool.label, color = if (active) EditorAccent else Color.White,
+                            fontSize = 10.sp, maxLines = 1)
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(3.dp))
                     Text(tool.label, color = if (active) EditorAccent else Color.White, fontSize = 10.sp, maxLines = 1)
                 }
             }
