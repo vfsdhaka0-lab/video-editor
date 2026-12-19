@@ -9,6 +9,12 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.rememberCoroutineScope
+import com.example.videoeditor.domain.model.EditProject
+import com.example.videoeditor.domain.model.MusicTrack
+import com.example.videoeditor.domain.model.TextItem
+import kotlinx.coroutines.launch
+import java.util.UUID
 import com.example.videoeditor.ui.CrashReportScreen
 import com.example.videoeditor.ui.editor.EditorWorkspaceScreen
 import com.example.videoeditor.ui.gallery.GalleryScreen
@@ -31,21 +37,24 @@ class MainActivity : ComponentActivity() {
                 var crash by remember { mutableStateOf(CrashLogger.read(this@MainActivity)) }
                 var screen by rememberSaveable { mutableStateOf(Screen.Home) }
                 var editorHasContent by rememberSaveable { mutableStateOf(false) }
+                var activeProjectId by rememberSaveable { mutableStateOf<String?>(null) }
+                var activeProject by remember { mutableStateOf(EditProject()) }
+                val scope = rememberCoroutineScope()
                 LaunchedEffect(screen, container.selection.version) {
                     if (screen == Screen.Editor) {
                         val projectId = container.selection.openProjectId
-                        editorHasContent = if (projectId != null) {
-                            val project = container.projectRepository.load(projectId)?.project
-                            project != null && (
-                                project.clips.isNotEmpty() ||
-                                    project.texts.isNotEmpty() ||
-                                    project.stickers.isNotEmpty() ||
-                                    project.music != null ||
-                                    project.timelineTracks.any { it.clips.isNotEmpty() }
-                                )
+                        activeProjectId = projectId ?: UUID.randomUUID().toString()
+                        activeProject = if (projectId != null) {
+                            container.projectRepository.load(projectId)?.project ?: EditProject()
                         } else {
-                            container.selection.videos.isNotEmpty()
+                            EditProject()
                         }
+                        editorHasContent = activeProject.clips.isNotEmpty() ||
+                            activeProject.texts.isNotEmpty() ||
+                            activeProject.stickers.isNotEmpty() ||
+                            activeProject.music != null ||
+                            activeProject.timelineTracks.any { it.clips.isNotEmpty() } ||
+                            container.selection.videos.isNotEmpty()
                     }
                 }
                 val report = crash
@@ -78,6 +87,27 @@ class MainActivity : ComponentActivity() {
                         onBack = { screen = Screen.Home },
                         onAddClips = { screen = Screen.AddMore },
                         hasVideoClips = editorHasContent,
+                        savedAudioName = activeProject.music?.name,
+                        savedTextItems = activeProject.texts.map { it.text },
+                        onAddAudio = { uri, name ->
+                            val updated = activeProject.copy(music = MusicTrack(uri, name))
+                            activeProject = updated
+                            val id = activeProjectId ?: UUID.randomUUID().toString().also { activeProjectId = it }
+                            scope.launch { container.projectRepository.save(id, "Untitled project", updated) }
+                        },
+                        onAddText = { value ->
+                            val updated = activeProject.copy(
+                                texts = activeProject.texts + TextItem(
+                                    id = UUID.randomUUID().toString(),
+                                    text = value,
+                                    startMs = 0L,
+                                    endMs = 5_000L,
+                                )
+                            )
+                            activeProject = updated
+                            val id = activeProjectId ?: UUID.randomUUID().toString().also { activeProjectId = it }
+                            scope.launch { container.projectRepository.save(id, "Untitled project", updated) }
+                        },
                     )
                     Screen.AddMore -> {
                         BackHandler { screen = Screen.Editor }

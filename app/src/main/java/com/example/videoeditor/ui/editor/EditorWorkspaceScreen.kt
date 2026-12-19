@@ -57,12 +57,13 @@ fun EditorWorkspaceScreen(
     onBack: () -> Unit,
     onAddClips: () -> Unit,
     hasVideoClips: Boolean = true,
+    savedAudioName: String? = null,
+    savedTextItems: List<String> = emptyList(),
+    onAddAudio: (String, String) -> Unit = { _, _ -> },
+    onAddText: (String) -> Unit = {},
 ) {
     var selectedTool by remember { mutableStateOf(-1) }
     var isPlaying by remember { mutableStateOf(false) }
-    var audioUri by rememberSaveable { mutableStateOf<String?>(null) }
-    var audioName by rememberSaveable { mutableStateOf<String?>(null) }
-    var textItems by remember { mutableStateOf(listOf<String>()) }
     var showAddText by remember { mutableStateOf(false) }
     var draftText by remember { mutableStateOf("") }
     val context = LocalContext.current
@@ -75,9 +76,9 @@ fun EditorWorkspaceScreen(
                     uri, Intent.FLAG_GRANT_READ_URI_PERMISSION
                 )
             }
-            audioUri = uri.toString()
-            audioName = uri.lastPathSegment?.substringAfterLast('/')?.substringAfterLast(':')
+            val name = uri.lastPathSegment?.substringAfterLast('/')?.substringAfterLast(':')
                 ?.takeIf { it.isNotBlank() } ?: "Audio"
+            onAddAudio(uri.toString(), name)
         }
     }
 
@@ -241,15 +242,15 @@ fun EditorWorkspaceScreen(
                             EmptyMainVideoLane(Modifier.weight(1.55f), onAddClips)
                             EmptyAddLane(
                                 Modifier.weight(1f),
-                                audioName?.let { "♫  $it" } ?: "♫  Add audio",
+                                savedAudioName?.let { "♫  $it" } ?: "♫  Add audio",
                                 onClick = { audioPicker.launch(arrayOf("audio/*")) },
-                                hasContent = audioUri != null,
+                                hasContent = savedAudioName != null,
                             )
                             EmptyAddLane(
                                 Modifier.weight(1f),
-                                textItems.lastOrNull()?.let { "T  $it" } ?: "T  Add text",
+                                savedTextItems.lastOrNull()?.let { "T  $it" } ?: "T  Add text",
                                 onClick = { draftText = ""; showAddText = true },
-                                hasContent = textItems.isNotEmpty(),
+                                hasContent = savedTextItems.isNotEmpty(),
                             )
                         }
                     }
@@ -279,7 +280,7 @@ fun EditorWorkspaceScreen(
                     TextButton(
                         onClick = {
                             val value = draftText.trim()
-                            if (value.isNotEmpty()) textItems = textItems + value
+                            if (value.isNotEmpty()) onAddText(value)
                             showAddText = false
                         }
                     ) { Text("Add") }
