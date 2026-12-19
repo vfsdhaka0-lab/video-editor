@@ -19,14 +19,19 @@ import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.*
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import android.content.Intent
+import android.net.Uri
 
 private val EditorBlack = Color(0xFF08080A)
 private val EditorPanel = Color(0xFF19191D)
@@ -54,6 +59,26 @@ fun EditorWorkspaceScreen(
 ) {
     var selectedTool by remember { mutableStateOf(-1) }
     var isPlaying by remember { mutableStateOf(false) }
+    var audioUri by rememberSaveable { mutableStateOf<String?>(null) }
+    var audioName by rememberSaveable { mutableStateOf<String?>(null) }
+    var textItems by remember { mutableStateOf(listOf<String>()) }
+    var showAddText by remember { mutableStateOf(false) }
+    var draftText by remember { mutableStateOf("") }
+    val context = LocalContext.current
+    val audioPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri, Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            }
+            audioUri = uri.toString()
+            audioName = uri.lastPathSegment?.substringAfterLast('/')?.substringAfterLast(':')
+                ?.takeIf { it.isNotBlank() } ?: "Audio"
+        }
+    }
 
     Column(Modifier.fillMaxSize().background(EditorBlack).statusBarsPadding()) {
         // CapCut reference top bar.
@@ -213,12 +238,18 @@ fun EditorWorkspaceScreen(
                             )
                         } else {
                             EmptyMainVideoLane(Modifier.weight(1.55f), onAddClips)
-                            EmptyAddLane(Modifier.weight(1f), "♫  Add audio") {
-                                selectedTool = 1
-                            }
-                            EmptyAddLane(Modifier.weight(1f), "T  Add text") {
-                                selectedTool = 2
-                            }
+                            EmptyAddLane(
+                                Modifier.weight(1f),
+                                audioName?.let { "♫  $it" } ?: "♫  Add audio",
+                                onClick = { audioPicker.launch(arrayOf("audio/*")) },
+                                hasContent = audioUri != null,
+                            )
+                            EmptyAddLane(
+                                Modifier.weight(1f),
+                                textItems.lastOrNull()?.let { "T  $it" } ?: "T  Add text",
+                                onClick = { draftText = ""; showAddText = true },
+                                hasContent = textItems.isNotEmpty(),
+                            )
                         }
                     }
                     }
@@ -229,6 +260,33 @@ fun EditorWorkspaceScreen(
                         .background(Color.White)
                 )
             }
+        }
+
+        if (showAddText) {
+            AlertDialog(
+                onDismissRequest = { showAddText = false },
+                title = { Text("Add text") },
+                text = {
+                    OutlinedTextField(
+                        value = draftText,
+                        onValueChange = { draftText = it },
+                        label = { Text("Enter text") },
+                        singleLine = false,
+                    )
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            val value = draftText.trim()
+                            if (value.isNotEmpty()) textItems = textItems + value
+                            showAddText = false
+                        }
+                    ) { Text("Add") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showAddText = false }) { Text("Cancel") }
+                },
+            )
         }
 
         if (selectedTool >= 0) {
@@ -300,10 +358,20 @@ private fun EmptyMainVideoLane(modifier: Modifier, onAddClips: () -> Unit) {
 }
 
 @Composable
-private fun EmptyAddLane(modifier: Modifier, label: String, onClick: () -> Unit) {
+private fun EmptyAddLane(
+    modifier: Modifier,
+    label: String,
+    onClick: () -> Unit,
+    hasContent: Boolean = false,
+) {
     Box(modifier.fillMaxWidth().clickable(onClick = onClick), contentAlignment = Alignment.CenterStart) {
-        Text(label, color = EditorMuted, fontSize = 11.sp,
-            modifier = Modifier.padding(start = 10.dp))
+        Text(
+            label,
+            color = if (hasContent) Color.White else EditorMuted,
+            fontSize = 11.sp,
+            maxLines = 1,
+            modifier = Modifier.padding(start = 10.dp),
+        )
     }
 }
 
