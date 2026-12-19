@@ -30,6 +30,24 @@ class MainActivity : ComponentActivity() {
             VideoEditorTheme {
                 var crash by remember { mutableStateOf(CrashLogger.read(this@MainActivity)) }
                 var screen by rememberSaveable { mutableStateOf(Screen.Home) }
+                var editorHasContent by rememberSaveable { mutableStateOf(false) }
+                LaunchedEffect(screen, container.selection.version) {
+                    if (screen == Screen.Editor) {
+                        val projectId = container.selection.openProjectId
+                        editorHasContent = if (projectId != null) {
+                            val project = container.projectRepository.load(projectId)?.project
+                            project != null && (
+                                project.clips.isNotEmpty() ||
+                                    project.texts.isNotEmpty() ||
+                                    project.stickers.isNotEmpty() ||
+                                    project.music != null ||
+                                    project.timelineTracks.any { it.clips.isNotEmpty() }
+                                )
+                        } else {
+                            container.selection.videos.isNotEmpty()
+                        }
+                    }
+                }
                 val report = crash
                 if (report != null) {
                     CrashReportScreen(report, onClose = {
@@ -59,8 +77,7 @@ class MainActivity : ComponentActivity() {
                     Screen.Editor -> EditorWorkspaceScreen(
                         onBack = { screen = Screen.Home },
                         onAddClips = { screen = Screen.AddMore },
-                        hasVideoClips = container.selection.videos.isNotEmpty() ||
-                            container.selection.openProjectId != null,
+                        hasVideoClips = editorHasContent,
                     )
                     Screen.AddMore -> {
                         BackHandler { screen = Screen.Editor }
