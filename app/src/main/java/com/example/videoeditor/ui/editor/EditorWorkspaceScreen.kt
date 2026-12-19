@@ -262,7 +262,8 @@ fun EditorWorkspaceScreen(
                     ) {
                         if (expandedLane != null) {
                             Column(
-                                Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                                Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                                    .clickable { expandedLane = null },
                                 verticalArrangement = Arrangement.spacedBy(5.dp),
                             ) {
                                 TimelineLaneFromPlayhead(
