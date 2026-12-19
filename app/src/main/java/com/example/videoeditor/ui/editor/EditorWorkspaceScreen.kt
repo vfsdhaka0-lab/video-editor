@@ -27,6 +27,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import com.example.videoeditor.domain.model.TextItem
+import com.example.videoeditor.domain.model.StickerItem
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -65,9 +66,11 @@ fun EditorWorkspaceScreen(
     savedAudioName: String? = null,
     savedAudioDurationMs: Long = 0L,
     savedTextItems: List<TextItem> = emptyList(),
+    savedOverlayItems: List<StickerItem> = emptyList(),
     timelineDurationMs: Long = 0L,
     onAddAudio: (String, String, Long) -> Unit = { _, _, _ -> },
     onAddText: (String) -> Unit = {},
+    onAddOverlay: (String, String) -> Unit = { _, _ -> },
 ) {
     var selectedTool by remember { mutableStateOf(-1) }
     var isPlaying by remember { mutableStateOf(false) }
@@ -76,6 +79,20 @@ fun EditorWorkspaceScreen(
     var showAddText by remember { mutableStateOf(false) }
     var draftText by remember { mutableStateOf("") }
     val context = LocalContext.current
+    val overlayPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri, Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            }
+            val name = uri.lastPathSegment?.substringAfterLast('/')?.substringAfterLast(':')
+                ?.takeIf { it.isNotBlank() } ?: "Overlay"
+            onAddOverlay(uri.toString(), name)
+        }
+    }
     val audioPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri: Uri? ->
@@ -227,7 +244,7 @@ fun EditorWorkspaceScreen(
                                     modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 3.dp))
                             }
                         }
-                        if (hasVideoClips) {
+                        if (savedOverlayItems.isNotEmpty()) {
                             RailIconRow(Modifier.weight(1f), Icons.Default.Image, "Overlay") {
                                 expandedLane = "Overlay"
                             }
@@ -245,8 +262,7 @@ fun EditorWorkspaceScreen(
                     ) {
                         if (expandedLane != null) {
                             Column(
-                                Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-                                    .clickable { expandedLane = null },
+                                Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
                                 verticalArrangement = Arrangement.spacedBy(5.dp),
                             ) {
                                 TimelineLaneFromPlayhead(
@@ -281,21 +297,42 @@ fun EditorWorkspaceScreen(
                                             }
                                         }
                                     }
-                                    else -> EmptyAddLane(
-                                        Modifier.height(42.dp), "▧  Add overlay",
-                                        onClick = onAddClips
-                                    )
+                                    "Overlay" -> {
+                                        if (savedOverlayItems.isEmpty()) {
+                                            EmptyAddLane(
+                                                Modifier.height(42.dp), "▧  Add overlay",
+                                                onClick = { overlayPicker.launch(arrayOf("image/*", "video/*")) }
+                                            )
+                                        } else {
+                                            savedOverlayItems.forEach { item ->
+                                                TimelineItemBar(
+                                                    Modifier.height(42.dp), Color(0xFF7650A8),
+                                                    item.content.substringAfterLast('/').take(24),
+                                                    item.startMs, item.endMs - item.startMs,
+                                                    timelineDurationMs, item.id,
+                                                    selectedTimelineItem == item.id
+                                                ) { selectedTimelineItem = item.id }
+                                            }
+                                            EmptyAddLane(
+                                                Modifier.height(36.dp), "+  Add overlay",
+                                                onClick = { overlayPicker.launch(arrayOf("image/*", "video/*")) }
+                                            )
+                                        }
+                                    }
+                                    else -> Unit
                                 }
                             }
                         } else if (hasVideoClips) {
                             TimelineLaneFromPlayhead(
                                 Modifier.weight(1.55f), Color(0xFF35353A),
-                                "▶  Main video clips", onAddClips, showAdd = true
+                                "▶  Main video clips", { expandedLane = "Video" }, showAdd = true
                             )
-                            TimelineLaneFromPlayhead(
-                                Modifier.weight(1f), Color(0xFF34343A),
-                                "▧  Overlay clips", onAddClips
-                            )
+                            if (savedOverlayItems.isNotEmpty()) {
+                                TimelineLaneFromPlayhead(
+                                    Modifier.weight(1f), Color(0xFF34343A),
+                                    "▧  Overlay clips", { expandedLane = "Overlay" }
+                                )
+                            }
                             TimelineItemBar(
                                 Modifier.weight(1f), Color(0xFF087D91),
                                 savedAudioName ?: "♫  Add audio", 0L, savedAudioDurationMs,
@@ -304,7 +341,7 @@ fun EditorWorkspaceScreen(
                             )
                             if (savedTextItems.isEmpty()) {
                                 EmptyAddLane(Modifier.weight(1f), "T  Add text",
-                                    onClick = { expandedLane = "Text"; draftText = ""; showAddText = true })
+                                    onClick = { expandedLane = "Text" })
                             } else {
                                 TimelineItemBar(
                                     Modifier.weight(1f), Color(0xFFB66A08),
@@ -320,13 +357,13 @@ fun EditorWorkspaceScreen(
                             EmptyAddLane(
                                 Modifier.weight(1f),
                                 savedAudioName?.let { "♫  $it" } ?: "♫  Add audio",
-                                onClick = { expandedLane = "Audio"; if (savedAudioName == null) audioPicker.launch(arrayOf("audio/*")) },
+                                onClick = { expandedLane = "Audio" },
                                 hasContent = savedAudioName != null,
                             )
                             EmptyAddLane(
                                 Modifier.weight(1f),
                                 savedTextItems.lastOrNull()?.text?.let { "T  $it" } ?: "T  Add text",
-                                onClick = { expandedLane = "Text"; draftText = ""; showAddText = true },
+                                onClick = { expandedLane = "Text" },
                                 hasContent = savedTextItems.isNotEmpty(),
                             )
                         }
@@ -416,8 +453,10 @@ fun EditorWorkspaceScreen(
                 val active = selectedTool == index
                 Column(
                     Modifier.width(67.dp).fillMaxHeight().clickable {
-                        if (index == 0 && selectedTool == 0) onAddClips()
-                        else selectedTool = if (active) -1 else index
+                        when (index) {
+                            4 -> { expandedLane = "Overlay"; selectedTool = -1 }
+                            else -> selectedTool = if (active) -1 else index
+                        }
                     },
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
