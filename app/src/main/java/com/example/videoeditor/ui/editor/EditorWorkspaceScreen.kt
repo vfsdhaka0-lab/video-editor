@@ -328,33 +328,36 @@ fun EditorWorkspaceScreen(
                                     else -> Unit
                                 }
                             }
-                        } else if (hasVideoClips) {
-                            TimelineLaneFromPlayhead(
-                                Modifier.height(52.dp), Color(0xFF35353A),
-                                "▶  Main video clips", {
-                                    selectedTimelineItem = if (selectedTimelineItem == "video") null else "video"
-                                }, showAdd = true, selected = selectedTimelineItem == "video",
-                                onAddClick = onAddClips
-                            )
+                        } else {
+                            if (hasVideoClips) {
+                                TimelineLaneFromPlayhead(
+                                    Modifier.height(52.dp), Color(0xFF35353A),
+                                    "▶  Main video clips", {
+                                        selectedTimelineItem = if (selectedTimelineItem == "video") null else "video"
+                                    }, showAdd = true, selected = selectedTimelineItem == "video",
+                                    onAddClick = onAddClips
+                                )
+                            } else {
+                                EmptyMainVideoLane(Modifier.height(52.dp), onAddClips)
+                            }
                             if (savedOverlayItems.isNotEmpty()) {
                                 TimelineLaneFromPlayhead(
                                     Modifier.height(40.dp), Color(0xFF34343A),
                                     "▧  Overlay clips", { expandedLane = "Overlay" }
                                 )
                             }
-                            TimelineItemBar(
-                                Modifier.height(40.dp), Color(0xFF087D91),
-                                savedAudioName ?: "♫  Add audio", 0L, savedAudioDurationMs,
-                                timelineDurationMs, "audio", selectedTimelineItem == "audio",
-                                onClick = {
-                                    expandedLane = "Audio"
-                                    selectedTimelineItem = if (selectedTimelineItem == "audio") null else "audio"
-                                }
-                            )
-                            if (savedTextItems.isEmpty()) {
-                                EmptyAddLane(Modifier.height(40.dp), "T  Add text",
-                                    onClick = { expandedLane = "Text" })
-                            } else {
+                            if (savedAudioName != null) {
+                                TimelineItemBar(
+                                    Modifier.height(40.dp), Color(0xFF087D91),
+                                    savedAudioName, 0L, savedAudioDurationMs,
+                                    timelineDurationMs, "audio", selectedTimelineItem == "audio",
+                                    onClick = {
+                                        expandedLane = "Audio"
+                                        selectedTimelineItem = if (selectedTimelineItem == "audio") null else "audio"
+                                    }
+                                )
+                            }
+                            if (savedTextItems.isNotEmpty()) {
                                 TimelineItemBar(
                                     Modifier.height(40.dp), Color(0xFFB66A08),
                                     savedTextItems.first().text, savedTextItems.first().startMs,
@@ -367,20 +370,6 @@ fun EditorWorkspaceScreen(
                                     }
                                 )
                             }
-                        } else {
-                            EmptyMainVideoLane(Modifier.height(52.dp), onAddClips)
-                            EmptyAddLane(
-                                Modifier.height(40.dp),
-                                savedAudioName?.let { "♫  $it" } ?: "♫  Add audio",
-                                onClick = { expandedLane = "Audio" },
-                                hasContent = savedAudioName != null,
-                            )
-                            EmptyAddLane(
-                                Modifier.height(40.dp),
-                                savedTextItems.lastOrNull()?.text?.let { "T  $it" } ?: "T  Add text",
-                                onClick = { expandedLane = "Text" },
-                                hasContent = savedTextItems.isNotEmpty(),
-                            )
                         }
                     }
                     }
