@@ -1,5 +1,6 @@
 package com.example.videoeditor.ui.editor
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -431,6 +432,7 @@ fun EditorWorkspaceScreen(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun TimelineItemBar(
     modifier: Modifier,
