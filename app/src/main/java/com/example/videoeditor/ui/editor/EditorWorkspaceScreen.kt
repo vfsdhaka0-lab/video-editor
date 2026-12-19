@@ -315,7 +315,7 @@ fun EditorWorkspaceScreen(
                                                     item.startMs, item.endMs - item.startMs,
                                                     timelineDurationMs, item.id,
                                                     selectedTimelineItem == item.id
-                                                ) { selectedTimelineItem = item.id }
+                                                ) { selectedTimelineItem = if (selectedTimelineItem == item.id) null else item.id }
                                             }
                                             EmptyAddLane(
                                                 Modifier.height(36.dp), "+  Add overlay",
@@ -344,7 +344,10 @@ fun EditorWorkspaceScreen(
                                 Modifier.height(40.dp), Color(0xFF087D91),
                                 savedAudioName ?: "♫  Add audio", 0L, savedAudioDurationMs,
                                 timelineDurationMs, "audio", selectedTimelineItem == "audio",
-                                onClick = { expandedLane = "Audio" }
+                                onClick = {
+                                    expandedLane = "Audio"
+                                    selectedTimelineItem = if (selectedTimelineItem == "audio") null else "audio"
+                                }
                             )
                             if (savedTextItems.isEmpty()) {
                                 EmptyAddLane(Modifier.height(40.dp), "T  Add text",
