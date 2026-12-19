@@ -59,6 +59,8 @@ class MainActivity : ComponentActivity() {
                     Screen.Editor -> EditorWorkspaceScreen(
                         onBack = { screen = Screen.Home },
                         onAddClips = { screen = Screen.AddMore },
+                        hasVideoClips = container.selection.videos.isNotEmpty() ||
+                            container.selection.openProjectId != null,
                     )
                     Screen.AddMore -> {
                         BackHandler { screen = Screen.Editor }
