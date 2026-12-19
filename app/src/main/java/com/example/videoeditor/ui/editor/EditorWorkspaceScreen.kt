@@ -212,10 +212,10 @@ fun EditorWorkspaceScreen(
                     Column(
                         Modifier.width(playheadX).fillMaxHeight().padding(end = 14.dp),
                         horizontalAlignment = Alignment.End,
-                        verticalArrangement = Arrangement.spacedBy(5.dp),
+                        verticalArrangement = Arrangement.spacedBy(3.dp),
                     ) {
                         Row(
-                            Modifier.weight(1.55f).fillMaxWidth(),
+                            Modifier.height(52.dp).fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.End,
                         ) {
@@ -245,20 +245,20 @@ fun EditorWorkspaceScreen(
                             }
                         }
                         if (savedOverlayItems.isNotEmpty()) {
-                            RailIconRow(Modifier.weight(1f), Icons.Default.Image, "Overlay") {
+                            RailIconRow(Modifier.height(40.dp), Icons.Default.Image, "Overlay") {
                                 expandedLane = "Overlay"
                             }
                         }
-                        RailIconRow(Modifier.weight(1f), Icons.Default.MusicNote, "Audio") {
+                        RailIconRow(Modifier.height(40.dp), Icons.Default.MusicNote, "Audio") {
                             expandedLane = "Audio"
                         }
-                        RailIconRow(Modifier.weight(1f), Icons.Default.TextFields, "Text") {
+                        RailIconRow(Modifier.height(40.dp), Icons.Default.TextFields, "Text") {
                             expandedLane = "Text"
                         }
                     }
                     Column(
                         Modifier.weight(1f).fillMaxHeight().padding(end = 5.dp),
-                        verticalArrangement = Arrangement.spacedBy(5.dp),
+                        verticalArrangement = Arrangement.spacedBy(3.dp),
                     ) {
                         if (expandedLane != null) {
                             Column(
@@ -326,28 +326,28 @@ fun EditorWorkspaceScreen(
                             }
                         } else if (hasVideoClips) {
                             TimelineLaneFromPlayhead(
-                                Modifier.weight(1.55f), Color(0xFF35353A),
+                                Modifier.height(52.dp), Color(0xFF35353A),
                                 "▶  Main video clips", { expandedLane = "Video" }, showAdd = true,
                                 onAddClick = onAddClips
                             )
                             if (savedOverlayItems.isNotEmpty()) {
                                 TimelineLaneFromPlayhead(
-                                    Modifier.weight(1f), Color(0xFF34343A),
+                                    Modifier.height(40.dp), Color(0xFF34343A),
                                     "▧  Overlay clips", { expandedLane = "Overlay" }
                                 )
                             }
                             TimelineItemBar(
-                                Modifier.weight(1f), Color(0xFF087D91),
+                                Modifier.height(40.dp), Color(0xFF087D91),
                                 savedAudioName ?: "♫  Add audio", 0L, savedAudioDurationMs,
                                 timelineDurationMs, "audio", selectedTimelineItem == "audio",
                                 onClick = { expandedLane = "Audio" }
                             )
                             if (savedTextItems.isEmpty()) {
-                                EmptyAddLane(Modifier.weight(1f), "T  Add text",
+                                EmptyAddLane(Modifier.height(40.dp), "T  Add text",
                                     onClick = { expandedLane = "Text" })
                             } else {
                                 TimelineItemBar(
-                                    Modifier.weight(1f), Color(0xFFB66A08),
+                                    Modifier.height(40.dp), Color(0xFFB66A08),
                                     savedTextItems.first().text, savedTextItems.first().startMs,
                                     savedTextItems.first().endMs - savedTextItems.first().startMs,
                                     timelineDurationMs, savedTextItems.first().id,
@@ -356,7 +356,7 @@ fun EditorWorkspaceScreen(
                                 )
                             }
                         } else {
-                            EmptyMainVideoLane(Modifier.weight(1.55f), onAddClips)
+                            EmptyMainVideoLane(Modifier.height(52.dp), onAddClips)
                             EmptyAddLane(
                                 Modifier.weight(1f),
                                 savedAudioName?.let { "♫  $it" } ?: "♫  Add audio",
