@@ -47,7 +47,11 @@ private val editorTools = listOf(
 )
 
 @Composable
-fun EditorWorkspaceScreen(onBack: () -> Unit, onAddClips: () -> Unit) {
+fun EditorWorkspaceScreen(
+    onBack: () -> Unit,
+    onAddClips: () -> Unit,
+    hasVideoClips: Boolean = true,
+) {
     var selectedTool by remember { mutableStateOf(-1) }
     var isPlaying by remember { mutableStateOf(false) }
 
@@ -97,13 +101,13 @@ fun EditorWorkspaceScreen(onBack: () -> Unit, onAddClips: () -> Unit) {
                     Text("⛶", color = Color.White, fontSize = 21.sp)
                 }
                 IconButton(
-                    onClick = { isPlaying = !isPlaying },
+                    onClick = { if (hasVideoClips) isPlaying = !isPlaying },
                     modifier = Modifier.align(Alignment.Center).size(42.dp),
                 ) {
                     Icon(
                         if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
                         contentDescription = if (isPlaying) "Pause" else "Play",
-                        tint = Color.White,
+                        tint = if (hasVideoClips) Color.White else EditorMuted.copy(alpha = 0.45f),
                         modifier = Modifier.size(31.dp),
                     )
                 }
@@ -127,7 +131,10 @@ fun EditorWorkspaceScreen(onBack: () -> Unit, onAddClips: () -> Unit) {
                 Modifier.fillMaxWidth().height(25.dp).padding(start = 14.dp, end = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("00:00 / 00:17", color = Color.White, fontSize = 10.sp, modifier = Modifier.width(88.dp))
+                Text(
+                    if (hasVideoClips) "00:00 / 00:17" else "00:00 / 00:00",
+                    color = Color.White, fontSize = 10.sp, modifier = Modifier.width(88.dp)
+                )
                 Row(Modifier.weight(1f), horizontalArrangement = Arrangement.SpaceBetween) {
                     listOf("00:00", "00:01", "00:02", "00:03", "00:04").forEach {
                         Text(it, color = EditorMuted, fontSize = 10.sp)
@@ -173,7 +180,9 @@ fun EditorWorkspaceScreen(onBack: () -> Unit, onAddClips: () -> Unit) {
                                     modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 3.dp))
                             }
                         }
-                        RailIconRow(Modifier.weight(1f), Icons.Default.Image, "Overlay")
+                        if (hasVideoClips) {
+                            RailIconRow(Modifier.weight(1f), Icons.Default.Image, "Overlay")
+                        }
                         RailIconRow(Modifier.weight(1f), Icons.Default.MusicNote, "Audio")
                         RailIconRow(Modifier.weight(1f), Icons.Default.TextFields, "Text")
                     }
@@ -181,10 +190,32 @@ fun EditorWorkspaceScreen(onBack: () -> Unit, onAddClips: () -> Unit) {
                         Modifier.weight(1f).fillMaxHeight().padding(end = 5.dp),
                         verticalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
-                        TimelineLaneFromPlayhead(Modifier.weight(1.55f), Color(0xFF35353A), "▶  Main video clips", onAddClips, showAdd = true)
-                        TimelineLaneFromPlayhead(Modifier.weight(1f), Color(0xFF34343A), "▧  Overlay clips", onAddClips)
-                        TimelineLaneFromPlayhead(Modifier.weight(1f), Color(0xFF087D91), "♫  Audio waveform", onAddClips)
-                        TimelineLaneFromPlayhead(Modifier.weight(1f), Color(0xFFB66A08), "T  Text", onAddClips)
+                        if (hasVideoClips) {
+                            TimelineLaneFromPlayhead(
+                                Modifier.weight(1.55f), Color(0xFF35353A),
+                                "▶  Main video clips", onAddClips, showAdd = true
+                            )
+                            TimelineLaneFromPlayhead(
+                                Modifier.weight(1f), Color(0xFF34343A),
+                                "▧  Overlay clips", onAddClips
+                            )
+                            TimelineLaneFromPlayhead(
+                                Modifier.weight(1f), Color(0xFF087D91),
+                                "♫  Audio waveform", onAddClips
+                            )
+                            TimelineLaneFromPlayhead(
+                                Modifier.weight(1f), Color(0xFFB66A08),
+                                "T  Text", onAddClips
+                            )
+                        } else {
+                            EmptyMainVideoLane(Modifier.weight(1.55f), onAddClips)
+                            EmptyAddLane(Modifier.weight(1f), "♫  Add audio") {
+                                selectedTool = 1
+                            }
+                            EmptyAddLane(Modifier.weight(1f), "T  Add text") {
+                                selectedTool = 2
+                            }
+                        }
                     }
                     }
                 }
@@ -248,6 +279,27 @@ fun EditorWorkspaceScreen(onBack: () -> Unit, onAddClips: () -> Unit) {
             }
         }
         Spacer(Modifier.height(3.dp))
+    }
+}
+
+@Composable
+private fun EmptyMainVideoLane(modifier: Modifier, onAddClips: () -> Unit) {
+    Box(modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+        Box(
+            Modifier.size(32.dp).clip(RoundedCornerShape(5.dp))
+                .background(Color.White).clickable(onClick = onAddClips),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text("+", color = Color(0xFF17171B), fontSize = 25.sp, fontWeight = FontWeight.Light)
+        }
+    }
+}
+
+@Composable
+private fun EmptyAddLane(modifier: Modifier, label: String, onClick: () -> Unit) {
+    Box(modifier.fillMaxWidth().clickable(onClick = onClick), contentAlignment = Alignment.CenterStart) {
+        Text(label, color = EditorMuted, fontSize = 11.sp,
+            modifier = Modifier.padding(start = 10.dp))
     }
 }
 
