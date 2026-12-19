@@ -533,11 +533,6 @@ fun EditorWorkspaceScreen(
             }
         }
         Spacer(Modifier.height(3.dp))
-                    Text(tool.label, color = if (active) EditorAccent else Color.White, fontSize = 10.sp, maxLines = 1)
-                }
-            }
-        }
-        Spacer(Modifier.height(3.dp))
     }
 }
 
