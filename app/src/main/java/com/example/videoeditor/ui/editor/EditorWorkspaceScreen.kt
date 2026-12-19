@@ -358,13 +358,13 @@ fun EditorWorkspaceScreen(
                         } else {
                             EmptyMainVideoLane(Modifier.height(52.dp), onAddClips)
                             EmptyAddLane(
-                                Modifier.weight(1f),
+                                Modifier.height(40.dp),
                                 savedAudioName?.let { "♫  $it" } ?: "♫  Add audio",
                                 onClick = { expandedLane = "Audio" },
                                 hasContent = savedAudioName != null,
                             )
                             EmptyAddLane(
-                                Modifier.weight(1f),
+                                Modifier.height(40.dp),
                                 savedTextItems.lastOrNull()?.text?.let { "T  $it" } ?: "T  Add text",
                                 onClick = { expandedLane = "Text" },
                                 hasContent = savedTextItems.isNotEmpty(),
