@@ -267,7 +267,8 @@ fun EditorWorkspaceScreen(
                             ) {
                                 TimelineLaneFromPlayhead(
                                     Modifier.height(42.dp), Color(0xFF35353A),
-                                    "▶  Main video clips", onAddClips, showAdd = true
+                                    "▶  Main video clips", { expandedLane = "Video" }, showAdd = true,
+                                    onAddClick = onAddClips
                                 )
                                 when (expandedLane) {
                                     "Audio" -> {
@@ -325,7 +326,8 @@ fun EditorWorkspaceScreen(
                         } else if (hasVideoClips) {
                             TimelineLaneFromPlayhead(
                                 Modifier.weight(1.55f), Color(0xFF35353A),
-                                "▶  Main video clips", { expandedLane = "Video" }, showAdd = true
+                                "▶  Main video clips", { expandedLane = "Video" }, showAdd = true,
+                                onAddClick = onAddClips
                             )
                             if (savedOverlayItems.isNotEmpty()) {
                                 TimelineLaneFromPlayhead(
@@ -563,6 +565,7 @@ private fun TimelineLaneFromPlayhead(
     title: String,
     onClick: () -> Unit,
     showAdd: Boolean = false,
+    onAddClick: () -> Unit = onClick,
 ) {
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Box(
@@ -577,7 +580,7 @@ private fun TimelineLaneFromPlayhead(
             Spacer(Modifier.width(5.dp))
             Box(
                 Modifier.size(32.dp).clip(RoundedCornerShape(5.dp))
-                    .background(Color.White).clickable(onClick = onClick),
+                    .background(Color.White).clickable(onClick = onAddClick),
                 contentAlignment = Alignment.Center,
             ) {
                 Text("+", color = Color(0xFF17171B), fontSize = 25.sp, fontWeight = FontWeight.Light)
