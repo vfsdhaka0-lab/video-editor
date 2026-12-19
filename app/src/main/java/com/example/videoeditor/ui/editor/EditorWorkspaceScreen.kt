@@ -268,7 +268,9 @@ fun EditorWorkspaceScreen(
                             ) {
                                 TimelineLaneFromPlayhead(
                                     Modifier.height(42.dp), Color(0xFF35353A),
-                                    "▶  Main video clips", { expandedLane = "Video" }, showAdd = true,
+                                    "▶  Main video clips", {
+                                        selectedTimelineItem = if (selectedTimelineItem == "video") null else "video"
+                                    }, showAdd = true, selected = selectedTimelineItem == "video",
                                     onAddClick = onAddClips
                                 )
                                 when (expandedLane) {
@@ -278,7 +280,7 @@ fun EditorWorkspaceScreen(
                                                 Modifier.height(42.dp), Color(0xFF087D91),
                                                 savedAudioName, 0L, savedAudioDurationMs,
                                                 timelineDurationMs, "audio", selectedTimelineItem == "audio"
-                                            ) { selectedTimelineItem = "audio" }
+                                            ) { selectedTimelineItem = if (selectedTimelineItem == "audio") null else "audio" }
                                         } else {
                                             EmptyAddLane(Modifier.height(42.dp), "♫  Add audio",
                                                 onClick = { audioPicker.launch(arrayOf("audio/*")) })
@@ -295,7 +297,7 @@ fun EditorWorkspaceScreen(
                                                     item.text, item.startMs, item.endMs - item.startMs,
                                                     timelineDurationMs, item.id,
                                                     selectedTimelineItem == item.id
-                                                ) { selectedTimelineItem = item.id }
+                                                ) { selectedTimelineItem = if (selectedTimelineItem == item.id) null else item.id }
                                             }
                                         }
                                     }
@@ -327,7 +329,9 @@ fun EditorWorkspaceScreen(
                         } else if (hasVideoClips) {
                             TimelineLaneFromPlayhead(
                                 Modifier.height(52.dp), Color(0xFF35353A),
-                                "▶  Main video clips", { expandedLane = "Video" }, showAdd = true,
+                                "▶  Main video clips", {
+                                    selectedTimelineItem = if (selectedTimelineItem == "video") null else "video"
+                                }, showAdd = true, selected = selectedTimelineItem == "video",
                                 onAddClick = onAddClips
                             )
                             if (savedOverlayItems.isNotEmpty()) {
@@ -352,7 +356,10 @@ fun EditorWorkspaceScreen(
                                     savedTextItems.first().endMs - savedTextItems.first().startMs,
                                     timelineDurationMs, savedTextItems.first().id,
                                     selectedTimelineItem == savedTextItems.first().id,
-                                    onClick = { expandedLane = "Text"; selectedTimelineItem = savedTextItems.first().id }
+                                    onClick = {
+                                        expandedLane = "Text"
+                                        selectedTimelineItem = if (selectedTimelineItem == savedTextItems.first().id) null else savedTextItems.first().id
+                                    }
                                 )
                             }
                         } else {
@@ -619,12 +626,15 @@ private fun TimelineLaneFromPlayhead(
     title: String,
     onClick: () -> Unit,
     showAdd: Boolean = false,
+    selected: Boolean = false,
     onAddClick: () -> Unit = onClick,
 ) {
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Box(
             Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(4.dp))
-                .background(color).clickable(onClick = onClick),
+                .background(color)
+                .then(if (selected) Modifier.border(2.dp, Color.White, RoundedCornerShape(4.dp)) else Modifier)
+                .clickable(onClick = onClick),
             contentAlignment = Alignment.CenterStart,
         ) {
             Text(title, color = Color.White, fontSize = 10.sp, maxLines = 1,
