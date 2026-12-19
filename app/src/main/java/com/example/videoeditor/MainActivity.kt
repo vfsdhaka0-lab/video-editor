@@ -45,7 +45,7 @@ class MainActivity : ComponentActivity() {
                 LaunchedEffect(screen, container.selection.version) {
                     if (screen == Screen.Editor) {
                         val projectId = container.selection.openProjectId
-                        activeProjectId = projectId ?: UUID.randomUUID().toString()
+                        activeProjectId = projectId ?: activeProjectId ?: UUID.randomUUID().toString()
                         activeProject = if (projectId != null) {
                             container.projectRepository.load(projectId)?.project ?: EditProject()
                         } else {
@@ -65,7 +65,16 @@ class MainActivity : ComponentActivity() {
                 }
                 when (screen) {
                     Screen.Home -> HomeScreen(
-                        onNewProject = { screen = Screen.Pick },
+                        onNewProject = {
+                            val id = UUID.randomUUID().toString()
+                            activeProjectId = id
+                            activeProject = EditProject()
+                            editorHasContent = false
+                            scope.launch {
+                                container.projectRepository.save(id, "Untitled project", EditProject())
+                            }
+                            screen = Screen.Editor
+                        },
                         onOpenProject = { id ->
                             container.selection.openProject(id)
                             screen = Screen.Editor
