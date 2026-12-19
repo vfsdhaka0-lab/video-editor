@@ -244,7 +244,8 @@ fun EditorWorkspaceScreen(
                     ) {
                         if (expandedLane != null) {
                             Column(
-                                Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                                Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                                    .clickable { expandedLane = null },
                                 verticalArrangement = Arrangement.spacedBy(5.dp),
                             ) {
                                 TimelineLaneFromPlayhead(
@@ -443,24 +444,24 @@ private fun TimelineItemBar(
     onClick: () -> Unit,
 ) {
     val safeTotal = totalDurationMs.coerceAtLeast(5_000L)
-    val startFraction = (startMs.toFloat() / safeTotal).coerceIn(0f, 0.95f)
+    val startFraction = (startMs.toFloat() / safeTotal).coerceIn(0f, 1f)
     val durationFraction = (durationMs.coerceAtLeast(1L).toFloat() / safeTotal)
-        .coerceIn(0.08f, 1f - startFraction)
-    Row(
-        modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Spacer(Modifier.fillMaxWidth(startFraction))
-        Box(
-            Modifier.fillMaxWidth(durationFraction).fillMaxHeight()
-                .clip(RoundedCornerShape(5.dp))
-                .background(color)
-                .then(if (selected) Modifier.border(2.dp, Color.White, RoundedCornerShape(5.dp)) else Modifier)
-                .combinedClickable(onClick = onClick, onLongClick = onClick),
-            contentAlignment = Alignment.CenterStart,
-        ) {
-            Text(label, color = Color.White, fontSize = 10.sp, maxLines = 1,
-                modifier = Modifier.padding(horizontal = 8.dp))
+        .coerceIn(0.04f, 1f - startFraction)
+    BoxWithConstraints(modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+        val contentWidth = maxOf(maxWidth, (safeTotal / 1_000f * 48f).dp)
+        Box(Modifier.width(contentWidth).fillMaxHeight()) {
+            Box(
+                Modifier.offset(x = contentWidth * startFraction)
+                    .width(contentWidth * durationFraction).fillMaxHeight()
+                    .clip(RoundedCornerShape(5.dp))
+                    .background(color)
+                    .then(if (selected) Modifier.border(2.dp, Color.White, RoundedCornerShape(5.dp)) else Modifier)
+                    .combinedClickable(onClick = onClick, onLongClick = onClick),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                Text(label, color = Color.White, fontSize = 10.sp, maxLines = 1,
+                    modifier = Modifier.padding(horizontal = 8.dp))
+            }
         }
     }
 }
