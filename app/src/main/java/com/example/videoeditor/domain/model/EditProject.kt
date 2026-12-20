@@ -20,6 +20,7 @@ data class Clip(
     val trimEndMs: Long,
     val speed: Float = 1f,
     val volume: Float = 1f,
+    val reduceNoise: Boolean = false,
     val look: Look = Look(),
     /** Clockwise, in 90-degree steps: 0, 90, 180 or 270. */
     val rotation: Int = 0,
