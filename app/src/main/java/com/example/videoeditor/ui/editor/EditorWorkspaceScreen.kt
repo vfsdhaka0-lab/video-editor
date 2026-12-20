@@ -99,6 +99,7 @@ fun EditorWorkspaceScreen(
     var selectedTool by remember { mutableStateOf(-1) }
     var isPlaying by remember { mutableStateOf(false) }
     var playheadMs by remember { mutableLongStateOf(0L) }
+    var previewFullscreen by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     val previewController = remember(context) { PreviewController(context) }
     var expandedLane by rememberSaveable { mutableStateOf<String?>(null) }
@@ -218,7 +219,8 @@ fun EditorWorkspaceScreen(
                     Modifier.align(Alignment.CenterStart).padding(start = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("⛶", color = Color.White, fontSize = 21.sp)
+                    Text("⛶", color = Color.White, fontSize = 21.sp,
+                        modifier = Modifier.clickable { previewFullscreen = true }.padding(8.dp))
                 }
                 IconButton(
                     onClick = { if (clips.isNotEmpty()) previewController.togglePlay() },
@@ -682,6 +684,43 @@ fun EditorWorkspaceScreen(
             }
         }
         Spacer(Modifier.height(3.dp))
+        }
+        if (previewFullscreen) {
+            Box(
+                Modifier.fillMaxSize().background(Color.Black),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (clips.isNotEmpty()) {
+                    AndroidView(
+                        modifier = Modifier.fillMaxWidth().aspectRatio(9f / 16f),
+                        factory = { viewContext -> PlayerView(viewContext).apply {
+                            player = previewController.player
+                            useController = false
+                            setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
+                        } },
+                        update = { it.player = previewController.player },
+                    )
+                } else {
+                    Text("No video", color = Color.White, fontSize = 14.sp)
+                }
+                IconButton(
+                    onClick = { previewFullscreen = false },
+                    modifier = Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 12.dp),
+                ) {
+                    Icon(Icons.Default.Close, contentDescription = "Exit fullscreen preview", tint = Color.White)
+                }
+                IconButton(
+                    onClick = { if (clips.isNotEmpty()) previewController.togglePlay() },
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp).size(52.dp),
+                ) {
+                    Icon(
+                        if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                        contentDescription = if (isPlaying) "Pause" else "Play",
+                        tint = Color.White,
+                        modifier = Modifier.size(36.dp),
+                    )
+                }
+            }
         }
         AnimatedVisibility(
             visible = overlayExpanded && activeOverlay != null && overlayControl != null,
