@@ -8,6 +8,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -91,6 +95,7 @@ fun EditorWorkspaceScreen(
 ) {
     var selectedTool by remember { mutableStateOf(-1) }
     var isPlaying by remember { mutableStateOf(false) }
+    var playheadMs by remember { mutableLongStateOf(0L) }
     val context = LocalContext.current
     val previewController = remember(context) { PreviewController(context) }
     var expandedLane by rememberSaveable { mutableStateOf<String?>(null) }
@@ -112,7 +117,10 @@ fun EditorWorkspaceScreen(
             previewController.release()
         }
     }
-    LaunchedEffect(clips) { previewController.setClips(clips, 0L) }
+    LaunchedEffect(clips) { previewController.setClips(clips, playheadMs) }
+    LaunchedEffect(isPlaying, previewController) {
+        while (isPlaying) { playheadMs = previewController.currentOutputPositionMs(); delay(50) }
+    }
     val overlayPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri: Uri? ->
@@ -241,13 +249,38 @@ fun EditorWorkspaceScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    if (hasVideoClips) "00:00 / 00:17" else "00:00 / 00:00",
+                    formatTimelineTime(playheadMs) + " / " + formatTimelineTime(clips.sumOf { it.outputDurationMs }),
                     color = Color.White, fontSize = 10.sp, modifier = Modifier.width(88.dp)
                 )
-                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.SpaceBetween) {
-                    listOf("00:00", "00:01", "00:02", "00:03", "00:04").forEach {
-                        Text(it, color = EditorMuted, fontSize = 10.sp)
-                    }
+                BoxWithConstraints(
+                    Modifier.weight(1f).fillMaxHeight()
+                        .pointerInput(clips) {
+                            detectTapGestures { point ->
+                                val duration = clips.sumOf { it.outputDurationMs }
+                                if (duration > 0L) {
+                                    val target = (point.x / size.width * duration).toLong().coerceIn(0L, duration)
+                                    playheadMs = target
+                                    previewController.seekToOutput(target)
+                                }
+                            }
+                        }
+                        .pointerInput(clips) {
+                            detectDragGestures(
+                                onDragStart = { previewController.pause(); previewController.setSeekExact(false) },
+                                onDragEnd = { previewController.setSeekExact(true) },
+                            ) { change, _ ->
+                                val duration = clips.sumOf { it.outputDurationMs }
+                                if (duration > 0L) {
+                                    val target = (change.position.x / size.width * duration).toLong().coerceIn(0L, duration)
+                                    playheadMs = target
+                                    previewController.seekToOutput(target)
+                                }
+                                change.consume()
+                            }
+                        },
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    Text("00:00       00:01       00:02       00:03       00:04", color = EditorMuted, fontSize = 10.sp)
                 }
             }
             Box(Modifier.fillMaxWidth().weight(1f)) {
@@ -926,4 +959,9 @@ private fun OverlayControlPanel(
             }
         }
     }
+}
+
+private fun formatTimelineTime(ms: Long): String {
+    val seconds = ms.coerceAtLeast(0L) / 1_000L
+    return "%02d:%02d".format(seconds / 60L, seconds % 60L)
 }
