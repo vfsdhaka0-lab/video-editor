@@ -100,6 +100,7 @@ fun EditorWorkspaceScreen(
     var selectedTool by remember { mutableStateOf(-1) }
     var isPlaying by remember { mutableStateOf(false) }
     var playheadMs by remember { mutableLongStateOf(0L) }
+    val timelineScrollState = rememberScrollState()
     var previewFullscreen by rememberSaveable { mutableStateOf(false) }
     var showTransform by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
@@ -126,7 +127,14 @@ fun EditorWorkspaceScreen(
     }
     LaunchedEffect(clips) { previewController.setClips(clips, playheadMs) }
     LaunchedEffect(isPlaying, previewController) {
-        while (isPlaying) { playheadMs = previewController.currentOutputPositionMs(); delay(50) }
+        while (isPlaying) {
+            playheadMs = previewController.currentOutputPositionMs()
+            timelineScrollState.scrollTo((playheadMs.coerceAtLeast(0L) * 48L / 1_000L).toInt())
+            delay(16)
+        }
+    }
+    LaunchedEffect(playheadMs) {
+        if (!isPlaying) timelineScrollState.scrollTo((playheadMs.coerceAtLeast(0L) * 48L / 1_000L).toInt())
     }
     val overlayPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -296,7 +304,9 @@ fun EditorWorkspaceScreen(
                         },
                     contentAlignment = Alignment.CenterStart,
                 ) {
-                    Text("00:00       00:01       00:02       00:03       00:04", color = EditorMuted, fontSize = 10.sp)
+                    Row(Modifier.horizontalScroll(timelineScrollState)) {
+                        Text("00:00       00:01       00:02       00:03       00:04", color = EditorMuted, fontSize = 10.sp)
+                    }
                 }
             }
             Box(Modifier.fillMaxWidth().weight(1f)) {
@@ -364,6 +374,7 @@ fun EditorWorkspaceScreen(
                             ) {
                                 MainVideoTimelineLane(
                                     clips = clips,
+                                    scrollState = timelineScrollState,
                                     totalDurationMs = timelineDurationMs,
                                     selectedClipId = selectedTimelineItem,
                                     onSelectClip = { id -> selectedTimelineItem = if (selectedTimelineItem == id) null else id },
@@ -375,7 +386,7 @@ fun EditorWorkspaceScreen(
                                     "Audio" -> {
                                         if (savedAudioName != null) {
                                             TimelineItemBar(
-                                                Modifier.height(40.dp), Color(0xFF087D91),
+                                                Modifier.height(40.dp), timelineScrollState, Color(0xFF087D91),
                                                 savedAudioName, 0L, savedAudioDurationMs,
                                                 timelineDurationMs, "audio", selectedTimelineItem == "audio"
                                             ) { selectedTimelineItem = if (selectedTimelineItem == "audio") null else "audio" }
@@ -391,7 +402,7 @@ fun EditorWorkspaceScreen(
                                         } else {
                                             savedTextItems.forEach { item ->
                                                 TimelineItemBar(
-                                                    Modifier.height(40.dp), Color(0xFFB66A08),
+                                                    Modifier.height(40.dp), timelineScrollState, Color(0xFFB66A08),
                                                     item.text, item.startMs, item.endMs - item.startMs,
                                                     timelineDurationMs, item.id,
                                                     selectedTimelineItem == item.id
@@ -785,6 +796,7 @@ fun EditorWorkspaceScreen(
 @Composable
 private fun TimelineItemBar(
     modifier: Modifier,
+    scrollState: androidx.compose.foundation.ScrollState,
     color: Color,
     label: String,
     startMs: Long,
@@ -798,7 +810,7 @@ private fun TimelineItemBar(
     val startFraction = (startMs.toFloat() / safeTotal).coerceIn(0f, 1f)
     val durationFraction = (durationMs.coerceAtLeast(1L).toFloat() / safeTotal)
         .coerceIn(0.04f, 1f - startFraction)
-    BoxWithConstraints(modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+    BoxWithConstraints(modifier.fillMaxWidth().horizontalScroll(scrollState)) {
         val contentWidth = maxOf(maxWidth, (safeTotal / 1_000f * 48f).dp)
         Box(Modifier.width(contentWidth).fillMaxHeight()) {
             Box(
@@ -820,6 +832,7 @@ private fun TimelineItemBar(
 @Composable
 private fun MainVideoTimelineLane(
     clips: List<Clip>,
+    scrollState: androidx.compose.foundation.ScrollState,
     totalDurationMs: Long,
     selectedClipId: String?,
     onSelectClip: (String) -> Unit,
@@ -831,7 +844,7 @@ private fun MainVideoTimelineLane(
         EmptyMainVideoLane(Modifier.height(52.dp), onAddClips)
     } else {
         Row(
-            Modifier.fillMaxWidth().height(52.dp).horizontalScroll(rememberScrollState()),
+            Modifier.fillMaxWidth().height(52.dp).horizontalScroll(scrollState),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             clips.forEachIndexed { index, clip ->
