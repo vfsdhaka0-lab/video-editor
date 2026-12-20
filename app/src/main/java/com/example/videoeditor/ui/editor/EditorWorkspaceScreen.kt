@@ -708,32 +708,48 @@ private fun MainVideoTimelineLane(
     onSelectClip: (String) -> Unit,
     onAddClips: () -> Unit,
 ) {
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        if (clips.isEmpty()) {
-            EmptyMainVideoLane(Modifier.height(52.dp), onAddClips)
-        } else {
-            var clipStartMs = 0L
+    if (clips.isEmpty()) {
+        EmptyMainVideoLane(Modifier.height(52.dp), onAddClips)
+    } else {
+        val contentWidth = maxOf(1f, clips.sumOf { it.outputDurationMs }.toFloat() / 1_000f * 48f).dp
+        Row(
+            Modifier.fillMaxWidth().height(52.dp).horizontalScroll(rememberScrollState()),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             clips.forEach { clip ->
-                val startMs = clipStartMs
-                clipStartMs += clip.outputDurationMs
-                TimelineItemBar(
-                    Modifier.height(52.dp), Color(0xFF35353A),
-                    clip.name, startMs, clip.outputDurationMs,
-                    totalDurationMs.coerceAtLeast(clips.sumOf { it.outputDurationMs }),
-                    clip.id, selectedClipId == clip.id,
-                ) { onSelectClip(clip.id) }
+                val clipWidth = (clip.outputDurationMs.coerceAtLeast(500L) / 1_000f * 48f).dp
+                Box(
+                    Modifier.width(clipWidth.coerceAtLeast(52.dp)).fillMaxHeight()
+                        .padding(end = 2.dp).clip(RoundedCornerShape(4.dp))
+                        .background(Color(0xFF35353A))
+                        .then(if (selectedClipId == clip.id) Modifier.border(2.dp, Color.White, RoundedCornerShape(4.dp)) else Modifier)
+                        .clickable { onSelectClip(clip.id) },
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    Text(
+                        clip.name,
+                        color = Color.White,
+                        fontSize = 10.sp,
+                        maxLines = 1,
+                        modifier = Modifier.padding(horizontal = 7.dp),
+                    )
+                }
             }
-            Box(Modifier.fillMaxWidth().height(34.dp), contentAlignment = Alignment.CenterEnd) {
-                Box(Modifier.size(32.dp).clip(RoundedCornerShape(5.dp))
-                    .background(Color.White).clickable(onClick = onAddClips),
-                    contentAlignment = Alignment.Center) {
+            Box(
+                Modifier.width(38.dp).fillMaxHeight().padding(start = 3.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    Modifier.size(32.dp).clip(RoundedCornerShape(5.dp))
+                        .background(Color.White).clickable(onClick = onAddClips),
+                    contentAlignment = Alignment.Center,
+                ) {
                     Text("+", color = Color(0xFF17171B), fontSize = 25.sp, fontWeight = FontWeight.Light)
                 }
             }
         }
     }
 }
-
 @Composable
 private fun EmptyMainVideoLane(modifier: Modifier, onAddClips: () -> Unit) {
     Box(modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
