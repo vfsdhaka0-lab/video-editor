@@ -755,7 +755,11 @@ private fun OverlayControlPanel(
                     Text("${(item.volume * 100).toInt()}%", color = EditorMuted, fontSize = 12.sp)
                 }
                 Slider(value = item.volume.coerceIn(0f, 10f), onValueChange = { onUpdate(item.copy(volume = it)) }, valueRange = 0f..10f)
-                Text("Reduce noise", color = EditorMuted, fontSize = 11.sp)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Reduce noise", color = Color.White, fontSize = 12.sp)
+                    Spacer(Modifier.weight(1f))
+                    Switch(checked = item.reduceNoise, onCheckedChange = { onUpdate(item.copy(reduceNoise = it)) })
+                }
             }
             "Splice" -> {
                 Text("Blend mode", color = EditorMuted, fontSize = 11.sp)
