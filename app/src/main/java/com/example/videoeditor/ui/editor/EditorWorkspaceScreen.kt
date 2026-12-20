@@ -313,6 +313,7 @@ fun EditorWorkspaceScreen(
             Box(Modifier.fillMaxWidth().weight(1f)) {
                 BoxWithConstraints(Modifier.fillMaxSize()) {
                     val playheadX = maxWidth / 2
+                    val timelineViewportWidth = maxWidth - playheadX - 5.dp
                     Row(Modifier.fillMaxSize()) {
                     Column(
                         Modifier.width(playheadX).fillMaxHeight().padding(end = 14.dp),
@@ -363,7 +364,6 @@ fun EditorWorkspaceScreen(
                             }
                         }
                     }
-                    val timelineViewportWidth = maxWidth - playheadX - 5.dp
                     val timelineContentWidth = timelineViewportWidth +
                         (timelineDurationMs.coerceAtLeast(5_000L) / 1_000f * 48f).dp
                     Box(
