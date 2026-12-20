@@ -321,7 +321,7 @@ fun EditorWorkspaceScreen(
                     val rulerInset = (maxWidth / 2f - 88.dp).coerceAtLeast(0.dp)
                     val tickCount = (totalTimelineMs / 1_000L).toInt().coerceAtLeast(4) + 2
                     Row(
-                        Modifier.width(rulerInset + (tickCount * 48).dp)
+                        Modifier.requiredWidth(rulerInset + (tickCount * 48).dp)
                             .graphicsLayer { translationX = -timelineShiftPx },
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -818,10 +818,10 @@ private fun TimelineItemBar(
     BoxWithConstraints(modifier.fillMaxWidth().clipToBounds()) {
         val timelineWidth = maxOf(maxWidth, (safeTotal / 1_000f * 48f).dp)
         val contentWidth = leadingInset + timelineWidth
-        Box(Modifier.width(contentWidth).fillMaxHeight()) {
+        Box(Modifier.requiredWidth(contentWidth).fillMaxHeight()) {
             Box(
                 Modifier.offset(x = leadingInset + timelineWidth * startFraction)
-                    .width(contentWidth * durationFraction).fillMaxHeight()
+                     .width(timelineWidth * durationFraction).fillMaxHeight()
                     .clip(RoundedCornerShape(5.dp))
                     .background(color)
                     .then(if (selected) Modifier.border(2.dp, Color.White, RoundedCornerShape(5.dp)) else Modifier)
@@ -849,15 +849,15 @@ private fun MainVideoTimelineLane(
     if (clips.isEmpty()) {
         EmptyMainVideoLane(Modifier.height(52.dp), onAddClips, leadingInset = leadingInset)
     } else {
-        val clipWidths = clips.map { maxOf(it.outputDurationMs.coerceAtLeast(500L) / 1_000f * 48f, 52f) + 2f }
+        val clipWidths = clips.map { maxOf(it.outputDurationMs.coerceAtLeast(500L) / 1_000f * 48f, 24f) + 2f }
         val contentWidth = leadingInset + clipWidths.sum().dp + 38.dp
         Row(
-            Modifier.width(contentWidth).height(52.dp),
+            Modifier .requiredWidth(contentWidth).height(52.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Spacer(Modifier.width(leadingInset))
             clips.forEachIndexed { index, clip ->
-                val clipWidth = (clip.outputDurationMs.coerceAtLeast(500L) / 1_000f * 48f).dp
+                val clipWidth = maxOf(clip.outputDurationMs.coerceAtLeast(500L) / 1_000f * 48f, 24f).dp
                 var dragDistance by remember(clip.id) { mutableFloatStateOf(0f) }
                 Box(
                     Modifier.width(clipWidth.coerceAtLeast(52.dp)).fillMaxHeight()
@@ -924,7 +924,7 @@ private fun EmptyMainVideoLane(
     onAddClips: () -> Unit,
     leadingInset: androidx.compose.ui.unit.Dp = 0.dp,
 ) {
-    Box(modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Spacer(Modifier.width(leadingInset))
         Box(
             Modifier.size(32.dp).clip(RoundedCornerShape(5.dp))
