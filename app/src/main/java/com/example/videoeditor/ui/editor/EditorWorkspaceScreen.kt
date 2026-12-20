@@ -314,7 +314,12 @@ fun EditorWorkspaceScreen(
                 BoxWithConstraints(Modifier.fillMaxSize()) {
                     val playheadX = maxWidth / 2
                     val timelineViewportWidth = maxWidth - playheadX - 5.dp
-                    Row(Modifier.fillMaxSize()) {
+                    val timelineContentWidth = timelineViewportWidth +
+                        (timelineDurationMs.coerceAtLeast(5_000L) / 1_000f * 48f).dp
+                    Row(
+                        Modifier.width(playheadX + timelineContentWidth).fillMaxHeight()
+                            .horizontalScroll(timelineScrollState)
+                    ) {
                     Column(
                         Modifier.width(playheadX).fillMaxHeight().padding(end = 14.dp),
                         horizontalAlignment = Alignment.End,
@@ -364,11 +369,8 @@ fun EditorWorkspaceScreen(
                             }
                         }
                     }
-                    val timelineContentWidth = timelineViewportWidth +
-                        (timelineDurationMs.coerceAtLeast(5_000L) / 1_000f * 48f).dp
-                    Box(
-                        Modifier.weight(1f).fillMaxHeight().padding(end = 5.dp)
-                            .horizontalScroll(timelineScrollState)
+                    Column(
+                        Modifier.width(timelineContentWidth).fillMaxHeight().padding(end = 5.dp)
                     ) {
                     Column(
                         Modifier.width(timelineContentWidth).fillMaxHeight(),
