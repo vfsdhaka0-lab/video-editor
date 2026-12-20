@@ -77,6 +77,8 @@ fun EditorWorkspaceScreen(
     clips: List<Clip> = emptyList(),
     onDeleteClip: (String) -> Unit = {},
     onSplitClip: (String) -> Unit = {},
+    onTrimClip: (String, Long, Long) -> Unit = { _, _, _ -> },
+    onReorderClips: (String, Int) -> Unit = { _, _ -> },
     savedAudioName: String? = null,
     savedAudioDurationMs: Long = 0L,
     savedTextItems: List<TextItem> = emptyList(),
@@ -352,6 +354,8 @@ fun EditorWorkspaceScreen(
                                     selectedClipId = selectedTimelineItem,
                                     onSelectClip = { id -> selectedTimelineItem = if (selectedTimelineItem == id) null else id },
                                     onAddClips = onAddClips,
+                                    onTrimClip = onTrimClip,
+                                    onReorderClips = onReorderClips,
                                 )
                                 when (expandedLane) {
                                     "Audio" -> {
@@ -409,6 +413,8 @@ fun EditorWorkspaceScreen(
                                     selectedClipId = selectedTimelineItem,
                                     onSelectClip = { id -> selectedTimelineItem = if (selectedTimelineItem == id) null else id },
                                     onAddClips = onAddClips,
+                                    onTrimClip = onTrimClip,
+                                    onReorderClips = onReorderClips,
                                 )
                             } else {
                                 EmptyMainVideoLane(Modifier.height(52.dp), onAddClips)
@@ -740,6 +746,8 @@ private fun MainVideoTimelineLane(
     selectedClipId: String?,
     onSelectClip: (String) -> Unit,
     onAddClips: () -> Unit,
+    onTrimClip: (String, Long, Long) -> Unit,
+    onReorderClips: (String, Int) -> Unit,
 ) {
     if (clips.isEmpty()) {
         EmptyMainVideoLane(Modifier.height(52.dp), onAddClips)
@@ -748,22 +756,50 @@ private fun MainVideoTimelineLane(
             Modifier.fillMaxWidth().height(52.dp).horizontalScroll(rememberScrollState()),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            clips.forEach { clip ->
+            clips.forEachIndexed { index, clip ->
                 val clipWidth = (clip.outputDurationMs.coerceAtLeast(500L) / 1_000f * 48f).dp
+                var dragDistance by remember(clip.id) { mutableFloatStateOf(0f) }
                 Box(
                     Modifier.width(clipWidth.coerceAtLeast(52.dp)).fillMaxHeight()
                         .padding(end = 2.dp).clip(RoundedCornerShape(4.dp))
                         .background(Color(0xFF35353A))
                         .then(if (selectedClipId == clip.id) Modifier.border(2.dp, Color.White, RoundedCornerShape(4.dp)) else Modifier)
+                        .pointerInput(clip.id, index) {
+                            detectDragGesturesAfterLongPress(
+                                onDragEnd = {
+                                    val shift = (dragDistance / size.width.coerceAtLeast(1)).toInt()
+                                    if (shift != 0) onReorderClips(clip.id, (index + shift).coerceIn(0, clips.lastIndex))
+                                    dragDistance = 0f
+                                },
+                                onDragCancel = { dragDistance = 0f },
+                            ) { change, amount -> dragDistance += amount.x; change.consume() }
+                        }
                         .clickable { onSelectClip(clip.id) },
                     contentAlignment = Alignment.CenterStart,
                 ) {
-                    Text(
-                        clip.name,
-                        color = Color.White,
-                        fontSize = 10.sp,
-                        maxLines = 1,
-                        modifier = Modifier.padding(horizontal = 7.dp),
+                    Text(clip.name, color = Color.White, fontSize = 10.sp, maxLines = 1,
+                        modifier = Modifier.padding(horizontal = 7.dp))
+                    Box(
+                        Modifier.align(Alignment.CenterStart).width(9.dp).fillMaxHeight()
+                            .background(Color.White.copy(alpha = 0.7f))
+                            .pointerInput(clip.id, clip.trimStartMs, clip.trimEndMs) {
+                                detectDragGestures { change, amount ->
+                                    val delta = (amount.x / 48f * 1_000f).toLong()
+                                    onTrimClip(clip.id, (clip.trimStartMs + delta).coerceIn(0L, clip.trimEndMs - 500L), clip.trimEndMs)
+                                    change.consume()
+                                }
+                            }
+                    )
+                    Box(
+                        Modifier.align(Alignment.CenterEnd).width(9.dp).fillMaxHeight()
+                            .background(Color.White.copy(alpha = 0.7f))
+                            .pointerInput(clip.id, clip.trimStartMs, clip.trimEndMs) {
+                                detectDragGestures { change, amount ->
+                                    val delta = (amount.x / 48f * 1_000f).toLong()
+                                    onTrimClip(clip.id, clip.trimStartMs, (clip.trimEndMs + delta).coerceIn(clip.trimStartMs + 500L, clip.sourceDurationMs))
+                                    change.consume()
+                                }
+                            }
                     )
                 }
             }
