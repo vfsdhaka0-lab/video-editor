@@ -71,6 +71,7 @@ fun EditorWorkspaceScreen(
     onAddAudio: (String, String, Long) -> Unit = { _, _, _ -> },
     onAddText: (String) -> Unit = {},
     onAddOverlay: (String, String) -> Unit = { _, _ -> },
+    onDeleteText: (String) -> Unit = {},
 ) {
     var selectedTool by remember { mutableStateOf(-1) }
     var isPlaying by remember { mutableStateOf(false) }
@@ -449,9 +450,18 @@ fun EditorWorkspaceScreen(
         }
 
         val audioExpanded = expandedLane == "Audio"
+        val textExpanded = expandedLane == "Text"
+        val selectedTextItem = savedTextItems.firstOrNull { it.id == selectedTimelineItem }
         val audioClipSelected = audioExpanded && savedAudioName != null &&
             selectedTimelineItem == "audio"
         val bottomItems = when {
+            textExpanded && selectedTextItem != null -> listOf(
+                EditorTool("Add text", "T", emptyList()),
+                EditorTool("Delete", "▤", emptyList()),
+            )
+            textExpanded -> listOf(
+                EditorTool("Add text", "T", emptyList()),
+            )
             audioExpanded && audioClipSelected -> listOf(
                 EditorTool("Sounds", "♫", emptyList()),
                 EditorTool("Split", "Ⅱ", emptyList()),
@@ -479,9 +489,9 @@ fun EditorWorkspaceScreen(
                 Modifier.padding(start = 9.dp).size(width = 48.dp, height = 56.dp)
                     .clip(RoundedCornerShape(5.dp)).background(Color(0xFF39393F))
                     .clickable {
-                        if (audioExpanded && audioClipSelected) {
+                        if ((audioExpanded && audioClipSelected) || (textExpanded && selectedTextItem != null)) {
                             selectedTimelineItem = null
-                        } else if (audioExpanded) {
+                        } else if (audioExpanded || textExpanded) {
                             expandedLane = null
                         } else {
                             selectedTool = -1
@@ -504,7 +514,12 @@ fun EditorWorkspaceScreen(
                     val active = selectedTool == index && !audioExpanded
                     Column(
                         Modifier.width(67.dp).fillMaxHeight().clickable {
-                            if (audioExpanded) {
+                            if (textExpanded) {
+                                when (tool.label) {
+                                    "Add text" -> { draftText = ""; showAddText = true }
+                                    "Delete" -> selectedTextItem?.let { onDeleteText(it.id) }
+                                }
+                            } else if (audioExpanded) {
                                 when (tool.label) {
                                     "Extract", "Sounds" -> {
                                         if (audioClipSelected && tool.label == "Sounds") {
