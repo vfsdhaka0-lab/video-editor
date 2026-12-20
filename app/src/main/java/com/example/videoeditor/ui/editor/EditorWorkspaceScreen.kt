@@ -711,7 +711,6 @@ private fun MainVideoTimelineLane(
     if (clips.isEmpty()) {
         EmptyMainVideoLane(Modifier.height(52.dp), onAddClips)
     } else {
-        val contentWidth = maxOf(1f, clips.sumOf { it.outputDurationMs }.toFloat() / 1_000f * 48f).dp
         Row(
             Modifier.fillMaxWidth().height(52.dp).horizontalScroll(rememberScrollState()),
             verticalAlignment = Alignment.CenterVertically,
