@@ -270,7 +270,7 @@ fun EditorWorkspaceScreen(
                 .padding(top = 7.dp, bottom = 5.dp)
         ) {
             BoxWithConstraints(
-                Modifier.fillMaxWidth().height(25.dp).padding(start = 14.dp, end = 12.dp)
+                Modifier.fillMaxWidth().height(25.dp).padding(end = 12.dp)
                     .pointerInput(clips) {
                         detectTapGestures { point ->
                             val duration = clips.sumOf { it.outputDurationMs }
@@ -278,7 +278,9 @@ fun EditorWorkspaceScreen(
                                 val timelineX = (timelineScrollState.value + point.x - size.width / 2f)
                                     .coerceAtLeast(0f)
                                 val target = (timelineX / timelinePixelsPerSecond * 1_000f)
-                                    .toLong().coerceIn(0L, duration)
+                                    .toLong().coerceIn(0L, (duration - 1L).coerceAtLeast(0L))
+                                previewController.pause()
+                                previewController.setSeekExact(true)
                                 playheadMs = target
                                 previewController.seekToOutput(target)
                             }
@@ -294,7 +296,7 @@ fun EditorWorkspaceScreen(
                                 val timelineX = (timelineScrollState.value + change.position.x - size.width / 2f)
                                     .coerceAtLeast(0f)
                                 val target = (timelineX / timelinePixelsPerSecond * 1_000f)
-                                    .toLong().coerceIn(0L, duration)
+                                    .toLong().coerceIn(0L, (duration - 1L).coerceAtLeast(0L))
                                 playheadMs = target
                                 previewController.seekToOutput(target)
                             }
@@ -330,7 +332,7 @@ fun EditorWorkspaceScreen(
                     val timelineContentWidth = timelineViewportWidth +
                         (timelineDurationMs.coerceAtLeast(5_000L) / 1_000f * 48f).dp
                     Box(
-                        Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 7.dp)
+                        Modifier.align(Alignment.TopEnd).padding(top = 0.dp, end = 7.dp)
                             .size(32.dp).clip(RoundedCornerShape(5.dp))
                             .background(Color.White).clickable(onClick = onAddClips),
                         contentAlignment = Alignment.Center,
