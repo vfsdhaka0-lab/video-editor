@@ -1,6 +1,9 @@
 package com.example.videoeditor.ui.editor
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -87,6 +90,12 @@ fun EditorWorkspaceScreen(
     var draftText by remember { mutableStateOf("") }
     var overlayControl by rememberSaveable { mutableStateOf<String?>(null) }
     var animationTab by rememberSaveable { mutableStateOf("In") }
+    val audioExpanded = expandedLane == "Audio"
+    val textExpanded = expandedLane == "Text"
+    val overlayExpanded = expandedLane == "Overlay"
+    val selectedOverlayItem = savedOverlayItems.firstOrNull { it.id == selectedTimelineItem }
+    val selectedTextItem = savedTextItems.firstOrNull { it.id == selectedTimelineItem }
+    val activeOverlay = savedOverlayItems.firstOrNull { it.id == selectedTimelineItem }
     val context = LocalContext.current
     val overlayPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -124,7 +133,8 @@ fun EditorWorkspaceScreen(
         }
     }
 
-    Column(Modifier.fillMaxSize().background(EditorBlack).statusBarsPadding()) {
+    Box(Modifier.fillMaxSize().background(EditorBlack).statusBarsPadding()) {
+        Column(Modifier.fillMaxSize()) {
         // CapCut reference top bar.
         Row(
             Modifier.fillMaxWidth().height(50.dp).padding(horizontal = 8.dp),
@@ -457,23 +467,6 @@ fun EditorWorkspaceScreen(
             }
         }
 
-        val audioExpanded = expandedLane == "Audio"
-        val textExpanded = expandedLane == "Text"
-        val overlayExpanded = expandedLane == "Overlay"
-        val selectedOverlayItem = savedOverlayItems.firstOrNull { it.id == selectedTimelineItem }
-        val selectedTextItem = savedTextItems.firstOrNull { it.id == selectedTimelineItem }
-        val activeOverlay = savedOverlayItems.firstOrNull { it.id == selectedTimelineItem }
-        if (overlayExpanded && activeOverlay != null && overlayControl != null) {
-            OverlayControlPanel(
-                item = activeOverlay,
-                panel = overlayControl!!,
-                animationTab = animationTab,
-                onAnimationTabChange = { animationTab = it },
-                onUpdate = onUpdateOverlay,
-                onClose = { overlayControl = null },
-            )
-        }
-
         val audioClipSelected = audioExpanded && savedAudioName != null &&
             selectedTimelineItem == "audio"
         val bottomItems = when {
@@ -608,6 +601,25 @@ fun EditorWorkspaceScreen(
             }
         }
         Spacer(Modifier.height(3.dp))
+        }
+        AnimatedVisibility(
+            visible = overlayExpanded && activeOverlay != null && overlayControl != null,
+            modifier = Modifier.align(Alignment.BottomCenter),
+            enter = slideInVertically(initialOffsetY = { it }),
+            exit = slideOutVertically(targetOffsetY = { it }),
+        ) {
+            activeOverlay?.let { item ->
+                OverlayControlPanel(
+                    item = item,
+                    panel = overlayControl ?: "Volume",
+                    animationTab = animationTab,
+                    onAnimationTabChange = { animationTab = it },
+                    onUpdate = onUpdateOverlay,
+                    onClose = { overlayControl = null },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
     }
 }
 
@@ -733,6 +745,7 @@ private fun TimelineLaneFromPlayhead(
 @Composable
 private fun OverlayControlPanel(
     item: StickerItem,
+    modifier: Modifier = Modifier,
     panel: String,
     animationTab: String,
     onAnimationTabChange: (String) -> Unit,
@@ -741,7 +754,7 @@ private fun OverlayControlPanel(
 ) {
     val blendModes = listOf("Normal", "Darken", "Multiply", "Color Burn", "Lighten", "Screen", "Color Dodge", "Overlay", "Soft Light", "Hard Light", "Difference")
     val animationCategories = listOf("None", "Trending", "Basic", "Light", "Glitch", "Mask", "3D", "Vibration")
-    Column(Modifier.fillMaxWidth().background(Color(0xFF202025)).padding(horizontal = 14.dp, vertical = 9.dp)) {
+    Column(modifier.background(Color(0xFF202025)).padding(horizontal = 14.dp, vertical = 9.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(panel, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.weight(1f))
