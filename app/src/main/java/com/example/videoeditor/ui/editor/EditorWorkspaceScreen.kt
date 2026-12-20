@@ -71,6 +71,8 @@ fun EditorWorkspaceScreen(
     onAddClips: () -> Unit,
     hasVideoClips: Boolean = true,
     clips: List<Clip> = emptyList(),
+    onDeleteClip: (String) -> Unit = {},
+    onSplitClip: (String) -> Unit = {},
     savedAudioName: String? = null,
     savedAudioDurationMs: Long = 0L,
     savedTextItems: List<TextItem> = emptyList(),
@@ -615,9 +617,12 @@ fun EditorWorkspaceScreen(
                                     else -> selectedTool = -1
                                 }
                             } else if (mainVideoSelected) {
-                                // Main-clip tools are shown in the selected state; their edit actions
-                                // are wired separately from the general editor toolbar.
-                                selectedTool = -1
+                                val clipId = selectedTimelineItem
+                                when (tool.label) {
+                                    "Split" -> clipId?.let { onSplitClip(it); selectedTimelineItem = null }
+                                    "Delete" -> clipId?.let { onDeleteClip(it); selectedTimelineItem = null }
+                                    "Volume", "Animations", "Effects", "Speed" -> selectedTool = -1
+                                }
                             } else {
                                 when (index) {
                                     4 -> { expandedLane = "Overlay"; selectedTool = -1 }
