@@ -10,6 +10,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
+import com.example.videoeditor.domain.model.Clip
 import com.example.videoeditor.domain.model.EditProject
 import com.example.videoeditor.domain.model.MusicTrack
 import com.example.videoeditor.domain.model.TextItem
@@ -45,14 +46,45 @@ class MainActivity : ComponentActivity() {
                 LaunchedEffect(screen, container.selection.version) {
                     if (screen == Screen.Editor) {
                         val projectId = container.selection.openProjectId
-                        activeProjectId = projectId ?: activeProjectId ?: UUID.randomUUID().toString()
-                        activeProject = if (projectId != null) {
+                        val pendingAppend = container.selection.takeAppend()
+                        val baseProject = if (projectId != null) {
                             container.projectRepository.load(projectId)?.project ?: EditProject()
+                        } else if (pendingAppend.isEmpty()) {
+                            EditProject(clips = container.selection.videos.map { video ->
+                                Clip(
+                                    id = UUID.randomUUID().toString(),
+                                    uri = video.uri,
+                                    name = video.name,
+                                    sourceDurationMs = video.durationMs,
+                                    width = video.width,
+                                    height = video.height,
+                                    trimStartMs = 0L,
+                                    trimEndMs = video.durationMs.coerceAtLeast(1L),
+                                )
+                            })
                         } else {
-                            EditProject()
+                            activeProject
                         }
-                        editorHasContent = activeProject.clips.isNotEmpty() ||
-                            container.selection.videos.isNotEmpty()
+                        val additions = pendingAppend.map { video ->
+                            Clip(
+                                id = UUID.randomUUID().toString(),
+                                uri = video.uri,
+                                name = video.name,
+                                sourceDurationMs = video.durationMs,
+                                width = video.width,
+                                height = video.height,
+                                trimStartMs = 0L,
+                                trimEndMs = video.durationMs.coerceAtLeast(1L),
+                            )
+                        }
+                        activeProjectId = projectId ?: activeProjectId ?: UUID.randomUUID().toString()
+                        activeProject = baseProject.copy(clips = baseProject.clips + additions)
+                        editorHasContent = activeProject.clips.isNotEmpty()
+                        val id = activeProjectId
+                        if (id != null && (pendingAppend.isNotEmpty() || projectId == null)) {
+                            val snapshot = activeProject
+                            scope.launch { container.projectRepository.save(id, "Untitled project", snapshot) }
+                        }
                     }
                 }
                 val report = crash
@@ -96,7 +128,8 @@ class MainActivity : ComponentActivity() {
                     Screen.Editor -> EditorWorkspaceScreen(
                         onBack = { screen = Screen.Home },
                         onAddClips = { screen = Screen.AddMore },
-                        hasVideoClips = editorHasContent,
+                        hasVideoClips = activeProject.clips.isNotEmpty(),
+                        clips = activeProject.clips,
                         savedAudioName = activeProject.music?.name,
                         savedAudioDurationMs = activeProject.music?.durationMs ?: 0L,
                         savedTextItems = activeProject.texts,
