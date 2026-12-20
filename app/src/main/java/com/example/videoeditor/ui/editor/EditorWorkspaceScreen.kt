@@ -464,7 +464,17 @@ fun EditorWorkspaceScreen(
 
         val audioClipSelected = audioExpanded && savedAudioName != null &&
             selectedTimelineItem == "audio"
+        val mainVideoSelected = expandedLane == null && hasVideoClips &&
+            selectedTimelineItem == "video"
         val bottomItems = when {
+            mainVideoSelected -> listOf(
+                EditorTool("Split", "Ⅱ", emptyList()),
+                EditorTool("Volume", "◖", emptyList()),
+                EditorTool("Animations", "◉", emptyList()),
+                EditorTool("Effects", "✧", emptyList()),
+                EditorTool("Delete", "▤", emptyList()),
+                EditorTool("Speed", "◷", emptyList()),
+            )
             overlayExpanded && selectedOverlayItem != null -> listOf(
                 EditorTool("Add overlay", "⊞", emptyList()),
                 EditorTool("Split", "Ⅱ", emptyList()),
@@ -519,7 +529,10 @@ fun EditorWorkspaceScreen(
                 Modifier.padding(start = 9.dp).size(width = 48.dp, height = 56.dp)
                     .clip(RoundedCornerShape(5.dp)).background(Color(0xFF39393F))
                     .clickable {
-                        if ((audioExpanded && audioClipSelected) || (textExpanded && selectedTextItem != null) ||
+                        if (mainVideoSelected) {
+                            selectedTimelineItem = null
+                            selectedTool = -1
+                        } else if ((audioExpanded && audioClipSelected) || (textExpanded && selectedTextItem != null) ||
                             (overlayExpanded && selectedOverlayItem != null)) {
                             selectedTimelineItem = null
                             overlayControl = null
@@ -532,8 +545,8 @@ fun EditorWorkspaceScreen(
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    if ((audioExpanded && audioClipSelected) || (textExpanded && selectedTextItem != null) ||
-                        (overlayExpanded && selectedOverlayItem != null)) "≪" else "‹",
+                    if ((mainVideoSelected) || (audioExpanded && audioClipSelected) ||
+                        (textExpanded && selectedTextItem != null) || (overlayExpanded && selectedOverlayItem != null)) "‹" else "‹",
                     color = Color(0xFFBFC0C7), fontSize = 29.sp
                 )
             }
@@ -544,7 +557,7 @@ fun EditorWorkspaceScreen(
                 horizontalArrangement = Arrangement.SpaceEvenly,
             ) {
                 bottomItems.forEachIndexed { index, tool ->
-                    val active = selectedTool == index && !audioExpanded && !overlayExpanded
+                    val active = selectedTool == index && !audioExpanded && !overlayExpanded && !mainVideoSelected
                     Column(
                         Modifier.width(67.dp).fillMaxHeight().clickable {
                             if (overlayExpanded) {
@@ -577,6 +590,10 @@ fun EditorWorkspaceScreen(
                                     "Delete" -> selectedTimelineItem = null
                                     else -> selectedTool = -1
                                 }
+                            } else if (mainVideoSelected) {
+                                // Main-clip tools are shown in the selected state; their edit actions
+                                // are wired separately from the general editor toolbar.
+                                selectedTool = -1
                             } else {
                                 when (index) {
                                     4 -> { expandedLane = "Overlay"; selectedTool = -1 }
