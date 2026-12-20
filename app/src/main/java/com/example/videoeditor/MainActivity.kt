@@ -183,6 +183,14 @@ class MainActivity : ComponentActivity() {
                                 scope.launch { container.projectRepository.save(id, "Untitled project", updated) }
                             }
                         },
+                        onUpdateOverlay = { changed ->
+                            val updated = activeProject.copy(
+                                stickers = activeProject.stickers.map { if (it.id == changed.id) changed else it }
+                            )
+                            activeProject = updated
+                            val id = activeProjectId ?: UUID.randomUUID().toString().also { activeProjectId = it }
+                            scope.launch { container.projectRepository.save(id, "Untitled project", updated) }
+                        },
                         onSplitOverlay = { itemId ->
                             val source = activeProject.stickers.firstOrNull { it.id == itemId }
                             if (source != null && source.endMs - source.startMs >= 2_000L) {
