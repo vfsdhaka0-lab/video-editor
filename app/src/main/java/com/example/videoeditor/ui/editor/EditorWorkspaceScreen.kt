@@ -77,6 +77,7 @@ fun EditorWorkspaceScreen(
     hasVideoClips: Boolean = true,
     clips: List<Clip> = emptyList(),
     onDeleteClip: (String) -> Unit = {},
+    onUpdateClip: (Clip) -> Unit = {},
     onSplitClip: (String) -> Unit = {},
     onTrimClip: (String, Long, Long) -> Unit = { _, _, _ -> },
     onReorderClips: (String, Int) -> Unit = { _, _ -> },
@@ -100,6 +101,7 @@ fun EditorWorkspaceScreen(
     var isPlaying by remember { mutableStateOf(false) }
     var playheadMs by remember { mutableLongStateOf(0L) }
     var previewFullscreen by rememberSaveable { mutableStateOf(false) }
+    var showTransform by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     val previewController = remember(context) { PreviewController(context) }
     var expandedLane by rememberSaveable { mutableStateOf<String?>(null) }
@@ -114,6 +116,7 @@ fun EditorWorkspaceScreen(
     val selectedOverlayItem = savedOverlayItems.firstOrNull { it.id == selectedTimelineItem }
     val selectedTextItem = savedTextItems.firstOrNull { it.id == selectedTimelineItem }
     val activeOverlay = savedOverlayItems.firstOrNull { it.id == selectedTimelineItem }
+    val selectedMainClip = clips.firstOrNull { it.id == selectedTimelineItem }
     DisposableEffect(previewController) {
         previewController.onPlayingChanged = { isPlaying = it }
         onDispose {
@@ -542,6 +545,7 @@ fun EditorWorkspaceScreen(
                 EditorTool("Effects", "✧", emptyList()),
                 EditorTool("Delete", "▤", emptyList()),
                 EditorTool("Speed", "◷", emptyList()),
+                EditorTool("Transform", "⤢", emptyList()),
             )
             overlayExpanded && selectedOverlayItem != null -> listOf(
                 EditorTool("Add overlay", "⊞", emptyList()),
@@ -663,6 +667,7 @@ fun EditorWorkspaceScreen(
                                 when (tool.label) {
                                     "Split" -> clipId?.let { onSplitClip(it); selectedTimelineItem = null }
                                     "Delete" -> clipId?.let { onDeleteClip(it); selectedTimelineItem = null }
+                                    "Transform" -> showTransform = true
                                     "Volume", "Animations", "Effects", "Speed" -> selectedTool = -1
                                 }
                             } else {
@@ -684,6 +689,31 @@ fun EditorWorkspaceScreen(
             }
         }
         Spacer(Modifier.height(3.dp))
+        }
+        if (showTransform && selectedMainClip != null) {
+            val clip = selectedMainClip
+            AlertDialog(
+                onDismissRequest = { showTransform = false },
+                containerColor = Color(0xFF24242A),
+                title = { Text("Video transform", color = Color.White) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("Scale: " + (clip.zoom * 100).toInt() + "%", color = Color.White)
+                        Slider(value = clip.zoom.coerceIn(0.5f, 3f), onValueChange = { onUpdateClip(clip.copy(zoom = it)) }, valueRange = 0.5f..3f)
+                        Text("Horizontal: " + (clip.panX * 100).toInt() + "%", color = Color.White)
+                        Slider(value = clip.panX.coerceIn(-1f, 1f), onValueChange = { onUpdateClip(clip.copy(panX = it)) }, valueRange = -1f..1f)
+                        Text("Vertical: " + (clip.panY * 100).toInt() + "%", color = Color.White)
+                        Slider(value = clip.panY.coerceIn(-1f, 1f), onValueChange = { onUpdateClip(clip.copy(panY = it)) }, valueRange = -1f..1f)
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            OutlinedButton(onClick = { onUpdateClip(clip.copy(rotation = (clip.rotation + 270) % 360)) }) { Text("Rotate left") }
+                            OutlinedButton(onClick = { onUpdateClip(clip.copy(rotation = (clip.rotation + 90) % 360)) }) { Text("Rotate right") }
+                        }
+                        OutlinedButton(onClick = { onUpdateClip(clip.copy(mirror = !clip.mirror)) }) { Text(if (clip.mirror) "Unmirror" else "Mirror") }
+                        TextButton(onClick = { onUpdateClip(clip.copy(zoom = 1f, panX = 0f, panY = 0f, rotation = 0, mirror = false)) }) { Text("Reset", color = EditorAccent) }
+                    }
+                },
+                confirmButton = { TextButton(onClick = { showTransform = false }) { Text("Done", color = EditorAccent) } },
+            )
         }
         if (previewFullscreen) {
             Box(
