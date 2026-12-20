@@ -40,6 +40,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -103,6 +106,8 @@ fun EditorWorkspaceScreen(
     var previewFullscreen by rememberSaveable { mutableStateOf(false) }
     var showTransform by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
+    val density = LocalDensity.current
+    val timelineShiftPx = with(density) { (playheadMs / 1_000f * 48f).dp.toPx() }
     val previewController = remember(context) { PreviewController(context) }
     var expandedLane by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedTimelineItem by rememberSaveable { mutableStateOf<String?>(null) }
@@ -353,7 +358,9 @@ fun EditorWorkspaceScreen(
                         }
                     }
                     Column(
-                        Modifier.weight(1f).fillMaxHeight().padding(end = 5.dp),
+                        Modifier.weight(1f).fillMaxHeight().padding(end = 5.dp)
+                            .clipToBounds()
+                            .graphicsLayer { translationX = -timelineShiftPx },
                         verticalArrangement = Arrangement.spacedBy(3.dp),
                     ) {
                         if (expandedLane != null) {
