@@ -304,7 +304,7 @@ fun EditorWorkspaceScreen(
                         },
                     contentAlignment = Alignment.CenterStart,
                 ) {
-                    Row(Modifier.horizontalScroll(timelineScrollState)) {
+                    Row(Modifier.offset { androidx.compose.ui.unit.IntOffset(-timelineScrollState.value, 0) }) {
                         Text("00:00       00:01       00:02       00:03       00:04", color = EditorMuted, fontSize = 10.sp)
                     }
                 }
@@ -362,8 +362,15 @@ fun EditorWorkspaceScreen(
                             }
                         }
                     }
+                    val timelineViewportWidth = maxWidth - playheadX - 5.dp
+                    val timelineContentWidth = timelineViewportWidth +
+                        (timelineDurationMs.coerceAtLeast(5_000L) / 1_000f * 48f).dp
+                    Box(
+                        Modifier.weight(1f).fillMaxHeight().padding(end = 5.dp)
+                            .horizontalScroll(timelineScrollState)
+                    ) {
                     Column(
-                        Modifier.weight(1f).fillMaxHeight().padding(end = 5.dp),
+                        Modifier.width(timelineContentWidth).fillMaxHeight(),
                         verticalArrangement = Arrangement.spacedBy(3.dp),
                     ) {
                         if (expandedLane != null) {
@@ -484,6 +491,7 @@ fun EditorWorkspaceScreen(
                                 )
                             }
                         }
+                    }
                     }
                     }
                 }
@@ -795,7 +803,6 @@ fun EditorWorkspaceScreen(
 @Composable
 private fun TimelineItemBar(
     modifier: Modifier,
-    scrollState: androidx.compose.foundation.ScrollState,
     color: Color,
     label: String,
     startMs: Long,
@@ -809,7 +816,7 @@ private fun TimelineItemBar(
     val startFraction = (startMs.toFloat() / safeTotal).coerceIn(0f, 1f)
     val durationFraction = (durationMs.coerceAtLeast(1L).toFloat() / safeTotal)
         .coerceIn(0.04f, 1f - startFraction)
-    BoxWithConstraints(modifier.fillMaxWidth().horizontalScroll(scrollState)) {
+    BoxWithConstraints(modifier.fillMaxWidth()) {
         val contentWidth = maxOf(maxWidth, (safeTotal / 1_000f * 48f).dp)
         Box(Modifier.width(contentWidth).fillMaxHeight()) {
             Box(
@@ -831,7 +838,6 @@ private fun TimelineItemBar(
 @Composable
 private fun MainVideoTimelineLane(
     clips: List<Clip>,
-    scrollState: androidx.compose.foundation.ScrollState,
     totalDurationMs: Long,
     selectedClipId: String?,
     onSelectClip: (String) -> Unit,
@@ -843,7 +849,7 @@ private fun MainVideoTimelineLane(
         EmptyMainVideoLane(Modifier.height(52.dp), onAddClips)
     } else {
         Row(
-            Modifier.fillMaxWidth().height(52.dp).horizontalScroll(scrollState),
+            Modifier.fillMaxWidth().height(52.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             clips.forEachIndexed { index, clip ->
