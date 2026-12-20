@@ -511,7 +511,7 @@ fun EditorWorkspaceScreen(
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    if (audioExpanded && audioClipSelected) "≪" else "‹",
+                    if ((audioExpanded && audioClipSelected) || (textExpanded && selectedTextItem != null)) "≪" else "‹",
                     color = Color(0xFFBFC0C7), fontSize = 29.sp
                 )
             }
