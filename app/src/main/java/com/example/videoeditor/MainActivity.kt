@@ -150,6 +150,31 @@ class MainActivity : ComponentActivity() {
                                 scope.launch { container.projectRepository.save(id, "Untitled project", updated) }
                             }
                         },
+                        onTrimClip = { itemId, trimStart, trimEnd ->
+                            val updated = activeProject.copy(
+                                clips = activeProject.clips.map { clip ->
+                                    if (clip.id == itemId) clip.copy(
+                                        trimStartMs = trimStart.coerceAtLeast(0L),
+                                        trimEndMs = trimEnd.coerceAtMost(clip.sourceDurationMs),
+                                    ) else clip
+                                }
+                            )
+                            activeProject = updated
+                            val id = activeProjectId ?: UUID.randomUUID().toString().also { activeProjectId = it }
+                            scope.launch { container.projectRepository.save(id, "Untitled project", updated) }
+                        },
+                        onReorderClips = { itemId, targetIndex ->
+                            val mutable = activeProject.clips.toMutableList()
+                            val fromIndex = mutable.indexOfFirst { it.id == itemId }
+                            if (fromIndex >= 0 && targetIndex in mutable.indices) {
+                                val moved = mutable.removeAt(fromIndex)
+                                mutable.add(targetIndex.coerceIn(0, mutable.size), moved)
+                                val updated = activeProject.copy(clips = mutable)
+                                activeProject = updated
+                                val id = activeProjectId ?: UUID.randomUUID().toString().also { activeProjectId = it }
+                                scope.launch { container.projectRepository.save(id, "Untitled project", updated) }
+                            }
+                        },
                         savedAudioName = activeProject.music?.name,
                         savedAudioDurationMs = activeProject.music?.durationMs ?: 0L,
                         savedTextItems = activeProject.texts,
