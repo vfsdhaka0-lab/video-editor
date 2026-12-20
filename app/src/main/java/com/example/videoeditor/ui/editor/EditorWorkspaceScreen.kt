@@ -269,46 +269,55 @@ fun EditorWorkspaceScreen(
             Modifier.fillMaxWidth().weight(0.34f).background(EditorPanel)
                 .padding(top = 7.dp, bottom = 5.dp)
         ) {
-            Row(
-                Modifier.fillMaxWidth().height(25.dp).padding(start = 14.dp, end = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    formatTimelineTime(playheadMs) + " / " + formatTimelineTime(clips.sumOf { it.outputDurationMs }),
-                    color = Color.White, fontSize = 10.sp, modifier = Modifier.width(88.dp)
-                )
-                BoxWithConstraints(
-                    Modifier.weight(1f).fillMaxHeight()
-                        .pointerInput(clips) {
-                            detectTapGestures { point ->
-                                val duration = clips.sumOf { it.outputDurationMs }
-                                if (duration > 0L) {
-                                    val target = (point.x / size.width * duration).toLong().coerceIn(0L, duration)
-                                    playheadMs = target
-                                    previewController.seekToOutput(target)
-                                }
+            BoxWithConstraints(
+                Modifier.fillMaxWidth().height(25.dp).padding(start = 14.dp, end = 12.dp)
+                    .pointerInput(clips) {
+                        detectTapGestures { point ->
+                            val duration = clips.sumOf { it.outputDurationMs }
+                            if (duration > 0L) {
+                                val timelineX = (point.x - 88.dp.toPx()).coerceAtLeast(0f)
+                                val target = (timelineX / (48.dp.toPx()) * 1_000f).toLong().coerceIn(0L, duration)
+                                playheadMs = target
+                                previewController.seekToOutput(target)
                             }
                         }
-                        .pointerInput(clips) {
-                            detectDragGestures(
-                                onDragStart = { previewController.pause(); previewController.setSeekExact(false) },
-                                onDragEnd = { previewController.setSeekExact(true) },
-                            ) { change, _ ->
-                                val duration = clips.sumOf { it.outputDurationMs }
-                                if (duration > 0L) {
-                                    val target = (change.position.x / size.width * duration).toLong().coerceIn(0L, duration)
-                                    playheadMs = target
-                                    previewController.seekToOutput(target)
-                                }
-                                change.consume()
-                            }
-                        },
-                    contentAlignment = Alignment.CenterStart,
-                ) {
-                    Row(Modifier.offset { androidx.compose.ui.unit.IntOffset(-timelineScrollState.value, 0) }) {
-                        Text("00:00       00:01       00:02       00:03       00:04", color = EditorMuted, fontSize = 10.sp)
                     }
+                    .pointerInput(clips) {
+                        detectDragGestures(
+                            onDragStart = { previewController.pause(); previewController.setSeekExact(false) },
+                            onDragEnd = { previewController.setSeekExact(true) },
+                        ) { change, _ ->
+                            val duration = clips.sumOf { it.outputDurationMs }
+                            if (duration > 0L) {
+                                val timelineX = (change.position.x - 88.dp.toPx()).coerceAtLeast(0f)
+                                val target = (timelineX / 48.dp.toPx() * 1_000f).toLong().coerceIn(0L, duration)
+                                playheadMs = target
+                                previewController.seekToOutput(target)
+                            }
+                            change.consume()
+                        }
+                    },
+            ) {
+                val rulerOrigin = maxWidth / 2 - 88.dp
+                Row(
+                    Modifier.offset {
+                        androidx.compose.ui.unit.IntOffset(
+                            rulerOrigin.roundToPx() - timelineScrollState.value, 0
+                        )
+                    },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        "00:00       00:01       00:02       00:03       00:04",
+                        color = EditorMuted, fontSize = 10.sp, maxLines = 1
+                    )
                 }
+                Text(
+                    formatTimelineTime(playheadMs) + " / " + formatTimelineTime(clips.sumOf { it.outputDurationMs }),
+                    color = Color.White, fontSize = 10.sp,
+                    modifier = Modifier.align(Alignment.CenterStart).width(88.dp)
+                        .background(EditorPanel).padding(vertical = 2.dp)
+                )
             }
             Box(Modifier.fillMaxWidth().weight(1f)) {
                 BoxWithConstraints(Modifier.fillMaxSize()) {
