@@ -250,15 +250,11 @@ fun EditorWorkspaceScreen(
                                     expandedLane = "Overlay"
                                 }
                             }
-                            if (savedAudioName != null) {
-                                RailIconRow(Modifier.height(40.dp), Icons.Default.MusicNote, "Audio") {
-                                    expandedLane = "Audio"
-                                }
+                            RailIconRow(Modifier.height(40.dp), Icons.Default.MusicNote, "Audio") {
+                                expandedLane = "Audio"
                             }
-                            if (savedTextItems.isNotEmpty()) {
-                                RailIconRow(Modifier.height(40.dp), Icons.Default.TextFields, "Text") {
-                                    expandedLane = "Text"
-                                }
+                            RailIconRow(Modifier.height(40.dp), Icons.Default.TextFields, "Text") {
+                                expandedLane = "Text"
                             }
                         }
                     }
@@ -360,6 +356,11 @@ fun EditorWorkspaceScreen(
                                         selectedTimelineItem = if (selectedTimelineItem == "audio") null else "audio"
                                     }
                                 )
+                            } else {
+                                EmptyAddLane(
+                                    Modifier.height(40.dp), "♫  Add audio",
+                                    onClick = { expandedLane = "Audio" }
+                                )
                             }
                             if (savedTextItems.isNotEmpty()) {
                                 TimelineItemBar(
@@ -372,6 +373,11 @@ fun EditorWorkspaceScreen(
                                         expandedLane = "Text"
                                         selectedTimelineItem = if (selectedTimelineItem == savedTextItems.first().id) null else savedTextItems.first().id
                                     }
+                                )
+                            } else {
+                                EmptyAddLane(
+                                    Modifier.height(40.dp), "T  Add text",
+                                    onClick = { expandedLane = "Text" }
                                 )
                             }
                         }
