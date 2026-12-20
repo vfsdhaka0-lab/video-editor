@@ -275,8 +275,7 @@ fun EditorWorkspaceScreen(
                         detectTapGestures { point ->
                             val duration = clips.sumOf { it.outputDurationMs }
                             if (duration > 0L) {
-                                val timelineX = (point.x - 88.dp.toPx()).coerceAtLeast(0f)
-                                val target = (timelineX / (48.dp.toPx()) * 1_000f).toLong().coerceIn(0L, duration)
+                                val target = (point.x / size.width * duration).toLong().coerceIn(0L, duration)
                                 playheadMs = target
                                 previewController.seekToOutput(target)
                             }
@@ -289,8 +288,7 @@ fun EditorWorkspaceScreen(
                         ) { change, _ ->
                             val duration = clips.sumOf { it.outputDurationMs }
                             if (duration > 0L) {
-                                val timelineX = (change.position.x - 88.dp.toPx()).coerceAtLeast(0f)
-                                val target = (timelineX / 48.dp.toPx() * 1_000f).toLong().coerceIn(0L, duration)
+                                val target = (change.position.x / size.width * duration).toLong().coerceIn(0L, duration)
                                 playheadMs = target
                                 previewController.seekToOutput(target)
                             }
@@ -298,7 +296,7 @@ fun EditorWorkspaceScreen(
                         }
                     },
             ) {
-                val rulerOrigin = maxWidth / 2 - 88.dp
+                val rulerOrigin = maxWidth / 2 - 14.dp
                 Row(
                     Modifier.offset {
                         androidx.compose.ui.unit.IntOffset(
