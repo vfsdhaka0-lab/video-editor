@@ -39,6 +39,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.ui.PlayerView
+import com.example.videoeditor.editor.PreviewController
+import com.example.videoeditor.domain.model.Clip
 import android.content.Intent
 import android.net.Uri
 import android.media.MediaMetadataRetriever
@@ -66,6 +70,7 @@ fun EditorWorkspaceScreen(
     onBack: () -> Unit,
     onAddClips: () -> Unit,
     hasVideoClips: Boolean = true,
+    clips: List<Clip> = emptyList(),
     savedAudioName: String? = null,
     savedAudioDurationMs: Long = 0L,
     savedTextItems: List<TextItem> = emptyList(),
@@ -84,6 +89,8 @@ fun EditorWorkspaceScreen(
 ) {
     var selectedTool by remember { mutableStateOf(-1) }
     var isPlaying by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val previewController = remember(context) { PreviewController(context) }
     var expandedLane by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedTimelineItem by rememberSaveable { mutableStateOf<String?>(null) }
     var showAddText by remember { mutableStateOf(false) }
@@ -96,7 +103,14 @@ fun EditorWorkspaceScreen(
     val selectedOverlayItem = savedOverlayItems.firstOrNull { it.id == selectedTimelineItem }
     val selectedTextItem = savedTextItems.firstOrNull { it.id == selectedTimelineItem }
     val activeOverlay = savedOverlayItems.firstOrNull { it.id == selectedTimelineItem }
-    val context = LocalContext.current
+    DisposableEffect(previewController) {
+        previewController.onPlayingChanged = { isPlaying = it }
+        onDispose {
+            previewController.onPlayingChanged = null
+            previewController.release()
+        }
+    }
+    LaunchedEffect(clips) { previewController.setClips(clips, 0L) }
     val overlayPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri: Uri? ->
@@ -170,8 +184,18 @@ fun EditorWorkspaceScreen(
                         .border(1.dp, Color(0xFF29292F)),
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (hasVideoClips) {
-                        Text("Preview", color = Color(0xFF777780), fontSize = 13.sp)
+                    if (hasVideoClips && clips.isNotEmpty()) {
+                        AndroidView(
+                            modifier = Modifier.fillMaxSize(),
+                            factory = { viewContext -> PlayerView(viewContext).apply {
+                                player = previewController.player
+                                useController = false
+                                setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
+                            } },
+                            update = { it.player = previewController.player },
+                        )
+                    } else if (hasVideoClips) {
+                        Text("Loading video…", color = Color(0xFF777780), fontSize = 13.sp)
                     }
                 }
             }
@@ -184,7 +208,7 @@ fun EditorWorkspaceScreen(
                     Text("⛶", color = Color.White, fontSize = 21.sp)
                 }
                 IconButton(
-                    onClick = { if (hasVideoClips) isPlaying = !isPlaying },
+                    onClick = { if (clips.isNotEmpty()) previewController.togglePlay() },
                     modifier = Modifier.align(Alignment.Center).size(42.dp),
                 ) {
                     Icon(
@@ -287,12 +311,12 @@ fun EditorWorkspaceScreen(
                                     .clickable { expandedLane = null },
                                 verticalArrangement = Arrangement.spacedBy(3.dp),
                             ) {
-                                TimelineLaneFromPlayhead(
-                                    Modifier.height(52.dp), Color(0xFF35353A),
-                                    "▶  Main video clips", {
-                                        selectedTimelineItem = if (selectedTimelineItem == "video") null else "video"
-                                    }, showAdd = true, selected = selectedTimelineItem == "video",
-                                    onAddClick = onAddClips
+                                MainVideoTimelineLane(
+                                    clips = clips,
+                                    totalDurationMs = timelineDurationMs,
+                                    selectedClipId = selectedTimelineItem,
+                                    onSelectClip = { id -> selectedTimelineItem = if (selectedTimelineItem == id) null else id },
+                                    onAddClips = onAddClips,
                                 )
                                 when (expandedLane) {
                                     "Audio" -> {
@@ -344,12 +368,12 @@ fun EditorWorkspaceScreen(
                             }
                         } else {
                             if (hasVideoClips) {
-                                TimelineLaneFromPlayhead(
-                                    Modifier.height(52.dp), Color(0xFF35353A),
-                                    "▶  Main video clips", {
-                                        selectedTimelineItem = if (selectedTimelineItem == "video") null else "video"
-                                    }, showAdd = true, selected = selectedTimelineItem == "video",
-                                    onAddClick = onAddClips
+                                MainVideoTimelineLane(
+                                    clips = clips,
+                                    totalDurationMs = timelineDurationMs,
+                                    selectedClipId = selectedTimelineItem,
+                                    onSelectClip = { id -> selectedTimelineItem = if (selectedTimelineItem == id) null else id },
+                                    onAddClips = onAddClips,
                                 )
                             } else {
                                 EmptyMainVideoLane(Modifier.height(52.dp), onAddClips)
@@ -666,6 +690,37 @@ private fun TimelineItemBar(
             ) {
                 Text(label, color = Color.White, fontSize = 10.sp, maxLines = 1,
                     modifier = Modifier.padding(horizontal = 8.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun MainVideoTimelineLane(
+    clips: List<Clip>,
+    totalDurationMs: Long,
+    selectedClipId: String?,
+    onSelectClip: (String) -> Unit,
+    onAddClips: () -> Unit,
+) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        if (clips.isEmpty()) {
+            EmptyMainVideoLane(Modifier.height(52.dp), onAddClips)
+        } else {
+            clips.forEach { clip ->
+                TimelineItemBar(
+                    Modifier.height(52.dp), Color(0xFF35353A),
+                    clip.name, 0L, clip.outputDurationMs,
+                    totalDurationMs.coerceAtLeast(clips.sumOf { it.outputDurationMs }),
+                    clip.id, selectedClipId == clip.id,
+                ) { onSelectClip(clip.id) }
+            }
+            Box(Modifier.fillMaxWidth().height(34.dp), contentAlignment = Alignment.CenterEnd) {
+                Box(Modifier.size(32.dp).clip(RoundedCornerShape(5.dp))
+                    .background(Color.White).clickable(onClick = onAddClips),
+                    contentAlignment = Alignment.Center) {
+                    Text("+", color = Color(0xFF17171B), fontSize = 25.sp, fontWeight = FontWeight.Light)
+                }
             }
         }
     }
