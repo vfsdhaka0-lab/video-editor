@@ -209,7 +209,15 @@ fun EditorWorkspaceScreen(
                                 useController = false
                                 setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
                             } },
-                            update = { it.player = previewController.player },
+                            update = { view ->
+                                view.player = previewController.player
+                                val clip = selectedMainClip
+                                view.rotation = (clip?.rotation ?: 0).toFloat()
+                                view.scaleX = (clip?.zoom ?: 1f) * if (clip?.mirror == true) -1f else 1f
+                                view.scaleY = clip?.zoom ?: 1f
+                                view.translationX = (clip?.panX ?: 0f) * view.width * 0.5f
+                                view.translationY = -(clip?.panY ?: 0f) * view.height * 0.5f
+                            },
                         )
                     } else if (hasVideoClips) {
                         Text("Loading video…", color = Color(0xFF777780), fontSize = 13.sp)
