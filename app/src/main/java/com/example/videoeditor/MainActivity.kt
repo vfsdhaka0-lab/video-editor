@@ -158,12 +158,39 @@ class MainActivity : ComponentActivity() {
                             if (source != null && source.endMs - source.startMs >= 2_000L) {
                                 val midpoint = source.startMs + (source.endMs - source.startMs) / 2L
                                 val first = source.copy(endMs = midpoint)
-                                val second = source.copy(
-                                    id = UUID.randomUUID().toString(),
-                                    startMs = midpoint,
-                                )
+                                val second = source.copy(id = UUID.randomUUID().toString(), startMs = midpoint)
                                 val updated = activeProject.copy(
                                     texts = activeProject.texts.map { if (it.id == itemId) first else it } + second
+                                )
+                                activeProject = updated
+                                val id = activeProjectId ?: UUID.randomUUID().toString().also { activeProjectId = it }
+                                scope.launch { container.projectRepository.save(id, "Untitled project", updated) }
+                            }
+                        },
+                        onDeleteOverlay = { itemId ->
+                            val updated = activeProject.copy(stickers = activeProject.stickers.filterNot { it.id == itemId })
+                            activeProject = updated
+                            val id = activeProjectId ?: UUID.randomUUID().toString().also { activeProjectId = it }
+                            scope.launch { container.projectRepository.save(id, "Untitled project", updated) }
+                        },
+                        onDuplicateOverlay = { itemId ->
+                            val source = activeProject.stickers.firstOrNull { it.id == itemId }
+                            if (source != null) {
+                                val copy = source.copy(id = UUID.randomUUID().toString())
+                                val updated = activeProject.copy(stickers = activeProject.stickers + copy)
+                                activeProject = updated
+                                val id = activeProjectId ?: UUID.randomUUID().toString().also { activeProjectId = it }
+                                scope.launch { container.projectRepository.save(id, "Untitled project", updated) }
+                            }
+                        },
+                        onSplitOverlay = { itemId ->
+                            val source = activeProject.stickers.firstOrNull { it.id == itemId }
+                            if (source != null && source.endMs - source.startMs >= 2_000L) {
+                                val midpoint = source.startMs + (source.endMs - source.startMs) / 2L
+                                val first = source.copy(endMs = midpoint)
+                                val second = source.copy(id = UUID.randomUUID().toString(), startMs = midpoint)
+                                val updated = activeProject.copy(
+                                    stickers = activeProject.stickers.map { if (it.id == itemId) first else it } + second
                                 )
                                 activeProject = updated
                                 val id = activeProjectId ?: UUID.randomUUID().toString().also { activeProjectId = it }
