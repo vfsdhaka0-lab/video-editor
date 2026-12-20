@@ -428,19 +428,7 @@ fun EditorWorkspaceScreen(
             )
         }
 
-        val activeOverlay = savedOverlayItems.firstOrNull { it.id == selectedTimelineItem }
-        if (overlayExpanded && activeOverlay != null && overlayControl != null) {
-            OverlayControlPanel(
-                item = activeOverlay,
-                panel = overlayControl!!,
-                animationTab = animationTab,
-                onAnimationTabChange = { animationTab = it },
-                onUpdate = onUpdateOverlay,
-                onClose = { overlayControl = null },
-            )
-        }
-
-        if (selectedTool >= 0 && !(overlayExpanded && overlayControl != null)) {
+        if (selectedTool >= 0) {
             val tool = editorTools[selectedTool]
             Column(
                 Modifier.fillMaxWidth().background(Color(0xFF202025))
@@ -474,6 +462,18 @@ fun EditorWorkspaceScreen(
         val overlayExpanded = expandedLane == "Overlay"
         val selectedOverlayItem = savedOverlayItems.firstOrNull { it.id == selectedTimelineItem }
         val selectedTextItem = savedTextItems.firstOrNull { it.id == selectedTimelineItem }
+        val activeOverlay = savedOverlayItems.firstOrNull { it.id == selectedTimelineItem }
+        if (overlayExpanded && activeOverlay != null && overlayControl != null) {
+            OverlayControlPanel(
+                item = activeOverlay,
+                panel = overlayControl!!,
+                animationTab = animationTab,
+                onAnimationTabChange = { animationTab = it },
+                onUpdate = onUpdateOverlay,
+                onClose = { overlayControl = null },
+            )
+        }
+
         val audioClipSelected = audioExpanded && savedAudioName != null &&
             selectedTimelineItem == "audio"
         val bottomItems = when {
