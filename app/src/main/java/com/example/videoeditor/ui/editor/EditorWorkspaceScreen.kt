@@ -285,7 +285,7 @@ fun EditorWorkspaceScreen(
                         .pointerInput(clips, playheadMs, totalTimelineMs) {
                             detectTapGestures { point ->
                                 if (totalTimelineMs > 0L) {
-                                    val insetPx = (size.width / 2f - with(density) { 88.dp.toPx() }).coerceAtLeast(0f)
+                                    val insetPx = ((size.width - with(density) { 90.dp.toPx() }) / 2f).coerceAtLeast(0f)
                                     val deltaMs = ((point.x - insetPx) / timelinePixelsPerSecond * 1_000f).toLong()
                                     val target = (playheadMs + deltaMs).coerceIn(0L, totalTimelineMs)
                                     playheadMs = target
@@ -318,7 +318,7 @@ fun EditorWorkspaceScreen(
                         },
                     contentAlignment = Alignment.CenterStart,
                 ) {
-                    val rulerInset = (maxWidth / 2f - 88.dp).coerceAtLeast(0.dp)
+                    val rulerInset = ((maxWidth - 90.dp) / 2f).coerceAtLeast(0.dp)
                     val tickCount = (totalTimelineMs / 1_000L).toInt().coerceAtLeast(4) + 2
                     Row(
                         Modifier.requiredWidth(rulerInset + (tickCount * 48).dp)
@@ -814,9 +814,9 @@ private fun TimelineItemBar(
     val safeTotal = totalDurationMs.coerceAtLeast(5_000L)
     val startFraction = (startMs.toFloat() / safeTotal).coerceIn(0f, 1f)
     val durationFraction = (durationMs.coerceAtLeast(1L).toFloat() / safeTotal)
-        .coerceIn(0.04f, 1f - startFraction)
+        .coerceIn(0.001f, 1f - startFraction)
     BoxWithConstraints(modifier.fillMaxWidth().clipToBounds()) {
-        val timelineWidth = maxOf(maxWidth, (safeTotal / 1_000f * 48f).dp)
+        val timelineWidth = (safeTotal / 1_000f * 48f).dp
         val contentWidth = leadingInset + timelineWidth
         Box(Modifier.requiredWidth(contentWidth).fillMaxHeight()) {
             Box(
@@ -860,7 +860,7 @@ private fun MainVideoTimelineLane(
                 val clipWidth = maxOf(clip.outputDurationMs.coerceAtLeast(500L) / 1_000f * 48f, 24f).dp
                 var dragDistance by remember(clip.id) { mutableFloatStateOf(0f) }
                 Box(
-                    Modifier.width(clipWidth.coerceAtLeast(52.dp)).fillMaxHeight()
+                    Modifier.width(clipWidth).fillMaxHeight()
                         .padding(end = 2.dp).clip(RoundedCornerShape(4.dp))
                         .background(Color(0xFF35353A))
                         .then(if (selectedClipId == clip.id) Modifier.border(2.dp, Color.White, RoundedCornerShape(4.dp)) else Modifier)
