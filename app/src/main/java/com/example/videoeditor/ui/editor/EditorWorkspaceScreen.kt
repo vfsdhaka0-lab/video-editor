@@ -72,6 +72,8 @@ fun EditorWorkspaceScreen(
     onAddText: (String) -> Unit = {},
     onAddOverlay: (String, String) -> Unit = { _, _ -> },
     onDeleteText: (String) -> Unit = {},
+    onDuplicateText: (String) -> Unit = {},
+    onSplitText: (String) -> Unit = {},
 ) {
     var selectedTool by remember { mutableStateOf(-1) }
     var isPlaying by remember { mutableStateOf(false) }
@@ -456,11 +458,20 @@ fun EditorWorkspaceScreen(
             selectedTimelineItem == "audio"
         val bottomItems = when {
             textExpanded && selectedTextItem != null -> listOf(
-                EditorTool("Add text", "T", emptyList()),
+                EditorTool("Add text", "A+", emptyList()),
+                EditorTool("Split", "][", emptyList()),
+                EditorTool("Style", "Aa", listOf("Font", "Color", "Background", "Alignment")),
+                EditorTool("Animations", "◉", listOf("None", "Fade", "Pop", "Slide")),
                 EditorTool("Delete", "▤", emptyList()),
+                EditorTool("Duplicate", "▢", emptyList()),
             )
             textExpanded -> listOf(
-                EditorTool("Add text", "T", emptyList()),
+                EditorTool("AI text FX", "✧", listOf("AI text effects")),
+                EditorTool("Add text", "A+", emptyList()),
+                EditorTool("Auto Captions", "▣", listOf("Generate captions")),
+                EditorTool("Stickers", "♧", emptyList()),
+                EditorTool("Draw", "✎", listOf("Draw")),
+                EditorTool("Text templates", "T", listOf("Text templates")),
             )
             audioExpanded && audioClipSelected -> listOf(
                 EditorTool("Sounds", "♫", emptyList()),
@@ -517,7 +528,11 @@ fun EditorWorkspaceScreen(
                             if (textExpanded) {
                                 when (tool.label) {
                                     "Add text" -> { draftText = ""; showAddText = true }
-                                    "Delete" -> selectedTextItem?.let { onDeleteText(it.id) }
+                                    "Delete" -> selectedTextItem?.let { onDeleteText(it.id); selectedTimelineItem = null }
+                                    "Duplicate" -> selectedTextItem?.let { onDuplicateText(it.id) }
+                                    "Split" -> selectedTextItem?.let { onSplitText(it.id) }
+                                    "Stickers" -> overlayPicker.launch(arrayOf("image/*"))
+                                    else -> if (tool.actions.isNotEmpty()) selectedTool = index
                                 }
                             } else if (audioExpanded) {
                                 when (tool.label) {
