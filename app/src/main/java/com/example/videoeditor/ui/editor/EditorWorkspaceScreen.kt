@@ -101,6 +101,7 @@ fun EditorWorkspaceScreen(
     var isPlaying by remember { mutableStateOf(false) }
     var playheadMs by remember { mutableLongStateOf(0L) }
     val timelineScrollState = rememberScrollState()
+    val timelinePixelsPerSecond = with(androidx.compose.ui.platform.LocalDensity.current) { 48.dp.toPx() }
     var previewFullscreen by rememberSaveable { mutableStateOf(false) }
     var showTransform by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
@@ -129,12 +130,12 @@ fun EditorWorkspaceScreen(
     LaunchedEffect(isPlaying, previewController) {
         while (isPlaying) {
             playheadMs = previewController.currentOutputPositionMs()
-            timelineScrollState.scrollTo((playheadMs.coerceAtLeast(0L) * 48L / 1_000L).toInt())
+            timelineScrollState.scrollTo((playheadMs.coerceAtLeast(0L) / 1_000f * timelinePixelsPerSecond).toInt())
             delay(16)
         }
     }
     LaunchedEffect(playheadMs) {
-        if (!isPlaying) timelineScrollState.scrollTo((playheadMs.coerceAtLeast(0L) * 48L / 1_000L).toInt())
+        if (!isPlaying) timelineScrollState.scrollTo((playheadMs.coerceAtLeast(0L) / 1_000f * timelinePixelsPerSecond).toInt())
     }
     val overlayPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
