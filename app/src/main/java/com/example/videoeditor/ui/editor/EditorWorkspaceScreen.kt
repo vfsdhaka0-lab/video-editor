@@ -374,7 +374,6 @@ fun EditorWorkspaceScreen(
                             ) {
                                 MainVideoTimelineLane(
                                     clips = clips,
-                                    scrollState = timelineScrollState,
                                     totalDurationMs = timelineDurationMs,
                                     selectedClipId = selectedTimelineItem,
                                     onSelectClip = { id -> selectedTimelineItem = if (selectedTimelineItem == id) null else id },
@@ -386,7 +385,7 @@ fun EditorWorkspaceScreen(
                                     "Audio" -> {
                                         if (savedAudioName != null) {
                                             TimelineItemBar(
-                                                Modifier.height(40.dp), timelineScrollState, Color(0xFF087D91),
+                                                Modifier.height(40.dp), Color(0xFF087D91),
                                                 savedAudioName, 0L, savedAudioDurationMs,
                                                 timelineDurationMs, "audio", selectedTimelineItem == "audio"
                                             ) { selectedTimelineItem = if (selectedTimelineItem == "audio") null else "audio" }
@@ -402,7 +401,7 @@ fun EditorWorkspaceScreen(
                                         } else {
                                             savedTextItems.forEach { item ->
                                                 TimelineItemBar(
-                                                    Modifier.height(40.dp), timelineScrollState, Color(0xFFB66A08),
+                                                    Modifier.height(40.dp), Color(0xFFB66A08),
                                                     item.text, item.startMs, item.endMs - item.startMs,
                                                     timelineDurationMs, item.id,
                                                     selectedTimelineItem == item.id
@@ -414,7 +413,7 @@ fun EditorWorkspaceScreen(
                                         if (savedOverlayItems.isNotEmpty()) {
                                             savedOverlayItems.forEach { item ->
                                                 TimelineItemBar(
-                                                    Modifier.height(40.dp), timelineScrollState, Color(0xFF7650A8),
+                                                    Modifier.height(40.dp), Color(0xFF7650A8),
                                                     item.content.substringAfterLast('/').take(24),
                                                     item.startMs, item.endMs - item.startMs,
                                                     timelineDurationMs, item.id,
@@ -434,7 +433,6 @@ fun EditorWorkspaceScreen(
                             if (hasVideoClips) {
                                 MainVideoTimelineLane(
                                     clips = clips,
-                                    scrollState = timelineScrollState,
                                     totalDurationMs = timelineDurationMs,
                                     selectedClipId = selectedTimelineItem,
                                     onSelectClip = { id -> selectedTimelineItem = if (selectedTimelineItem == id) null else id },
@@ -453,7 +451,7 @@ fun EditorWorkspaceScreen(
                             }
                             if (savedAudioName != null) {
                                 TimelineItemBar(
-                                    Modifier.height(40.dp), timelineScrollState, Color(0xFF087D91),
+                                    Modifier.height(40.dp), Color(0xFF087D91),
                                     savedAudioName, 0L, savedAudioDurationMs,
                                     timelineDurationMs, "audio", selectedTimelineItem == "audio",
                                     onClick = {
@@ -469,7 +467,7 @@ fun EditorWorkspaceScreen(
                             }
                             if (savedTextItems.isNotEmpty()) {
                                 TimelineItemBar(
-                                    Modifier.height(40.dp), timelineScrollState, Color(0xFFB66A08),
+                                    Modifier.height(40.dp), Color(0xFFB66A08),
                                     savedTextItems.first().text, savedTextItems.first().startMs,
                                     savedTextItems.first().endMs - savedTextItems.first().startMs,
                                     timelineDurationMs, savedTextItems.first().id,
