@@ -66,6 +66,9 @@ class MainActivity : ComponentActivity() {
                 when (screen) {
                     Screen.Home -> HomeScreen(
                         onNewProject = {
+                            // Clear any previously opened project so the editor cannot reload
+                            // its old ID when a fresh empty project is started.
+                            container.selection.set(emptyList())
                             val id = UUID.randomUUID().toString()
                             activeProjectId = id
                             activeProject = EditProject()
