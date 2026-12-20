@@ -130,6 +130,26 @@ class MainActivity : ComponentActivity() {
                         onAddClips = { screen = Screen.AddMore },
                         hasVideoClips = activeProject.clips.isNotEmpty(),
                         clips = activeProject.clips,
+                        onDeleteClip = { itemId ->
+                            val updated = activeProject.copy(clips = activeProject.clips.filterNot { it.id == itemId })
+                            activeProject = updated
+                            val id = activeProjectId ?: UUID.randomUUID().toString().also { activeProjectId = it }
+                            scope.launch { container.projectRepository.save(id, "Untitled project", updated) }
+                        },
+                        onSplitClip = { itemId ->
+                            val source = activeProject.clips.firstOrNull { it.id == itemId }
+                            if (source != null && source.outputDurationMs >= 2_000L) {
+                                val midpoint = source.trimStartMs + (source.trimEndMs - source.trimStartMs) / 2L
+                                val first = source.copy(trimEndMs = midpoint)
+                                val second = source.copy(id = UUID.randomUUID().toString(), trimStartMs = midpoint)
+                                val updated = activeProject.copy(
+                                    clips = activeProject.clips.flatMap { if (it.id == itemId) listOf(first, second) else listOf(it) }
+                                )
+                                activeProject = updated
+                                val id = activeProjectId ?: UUID.randomUUID().toString().also { activeProjectId = it }
+                                scope.launch { container.projectRepository.save(id, "Untitled project", updated) }
+                            }
+                        },
                         savedAudioName = activeProject.music?.name,
                         savedAudioDurationMs = activeProject.music?.durationMs ?: 0L,
                         savedTextItems = activeProject.texts,
