@@ -329,10 +329,6 @@ fun EditorWorkspaceScreen(
                     val timelineViewportWidth = maxWidth - playheadX - 5.dp
                     val timelineContentWidth = timelineViewportWidth +
                         (timelineDurationMs.coerceAtLeast(5_000L) / 1_000f * 48f).dp
-                    Row(
-                        Modifier.width(playheadX + timelineContentWidth).fillMaxHeight()
-                            .horizontalScroll(timelineScrollState)
-                    ) {
                     Box(
                         Modifier.align(Alignment.CenterEnd).padding(end = 7.dp)
                             .size(32.dp).clip(RoundedCornerShape(5.dp))
@@ -341,6 +337,10 @@ fun EditorWorkspaceScreen(
                     ) {
                         Text("+", color = Color(0xFF17171B), fontSize = 25.sp, fontWeight = FontWeight.Light)
                     }
+                    Row(
+                        Modifier.width(playheadX + timelineContentWidth).fillMaxHeight()
+                            .horizontalScroll(timelineScrollState)
+                    ) {
                     Column(
                         Modifier.width(playheadX).fillMaxHeight().padding(end = 14.dp),
                         horizontalAlignment = Alignment.End,
