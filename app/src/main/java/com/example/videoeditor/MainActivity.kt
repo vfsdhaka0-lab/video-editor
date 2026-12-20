@@ -136,6 +136,16 @@ class MainActivity : ComponentActivity() {
                             val id = activeProjectId ?: UUID.randomUUID().toString().also { activeProjectId = it }
                             scope.launch { container.projectRepository.save(id, "Untitled project", updated) }
                         },
+                        onUpdateClip = { changedClip ->
+                            val updated = activeProject.copy(
+                                clips = activeProject.clips.map { clip ->
+                                    if (clip.id == changedClip.id) changedClip else clip
+                                }
+                            )
+                            activeProject = updated
+                            val id = activeProjectId ?: UUID.randomUUID().toString().also { activeProjectId = it }
+                            scope.launch { container.projectRepository.save(id, "Untitled project", updated) }
+                        },
                         onSplitClip = { itemId ->
                             val source = activeProject.clips.firstOrNull { it.id == itemId }
                             if (source != null && source.outputDurationMs >= 2_000L) {
