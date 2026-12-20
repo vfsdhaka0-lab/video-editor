@@ -250,11 +250,15 @@ fun EditorWorkspaceScreen(
                                     expandedLane = "Overlay"
                                 }
                             }
-                            RailIconRow(Modifier.height(40.dp), Icons.Default.MusicNote, "Audio") {
-                                expandedLane = "Audio"
+                            if (savedAudioName != null) {
+                                RailIconRow(Modifier.height(40.dp), Icons.Default.MusicNote, "Audio") {
+                                    expandedLane = "Audio"
+                                }
                             }
-                            RailIconRow(Modifier.height(40.dp), Icons.Default.TextFields, "Text") {
-                                expandedLane = "Text"
+                            if (savedTextItems.isNotEmpty()) {
+                                RailIconRow(Modifier.height(40.dp), Icons.Default.TextFields, "Text") {
+                                    expandedLane = "Text"
+                                }
                             }
                         }
                     }
