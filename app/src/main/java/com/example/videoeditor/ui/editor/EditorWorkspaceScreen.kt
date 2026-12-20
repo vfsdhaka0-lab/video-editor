@@ -74,6 +74,9 @@ fun EditorWorkspaceScreen(
     onDeleteText: (String) -> Unit = {},
     onDuplicateText: (String) -> Unit = {},
     onSplitText: (String) -> Unit = {},
+    onDeleteOverlay: (String) -> Unit = {},
+    onDuplicateOverlay: (String) -> Unit = {},
+    onSplitOverlay: (String) -> Unit = {},
 ) {
     var selectedTool by remember { mutableStateOf(-1) }
     var isPlaying by remember { mutableStateOf(false) }
@@ -453,10 +456,23 @@ fun EditorWorkspaceScreen(
 
         val audioExpanded = expandedLane == "Audio"
         val textExpanded = expandedLane == "Text"
+        val overlayExpanded = expandedLane == "Overlay"
+        val selectedOverlayItem = savedOverlayItems.firstOrNull { it.id == selectedTimelineItem }
         val selectedTextItem = savedTextItems.firstOrNull { it.id == selectedTimelineItem }
         val audioClipSelected = audioExpanded && savedAudioName != null &&
             selectedTimelineItem == "audio"
         val bottomItems = when {
+            overlayExpanded && selectedOverlayItem != null -> listOf(
+                EditorTool("Add overlay", "⊞", emptyList()),
+                EditorTool("Split", "Ⅱ", emptyList()),
+                EditorTool("Volume", "◖", emptyList()),
+                EditorTool("Splice", "▢", emptyList()),
+                EditorTool("Delete", "▤", emptyList()),
+                EditorTool("Animation", "◉", listOf("In", "Out", "Combo")),
+            )
+            overlayExpanded -> listOf(
+                EditorTool("Add overlay", "⊞", emptyList()),
+            )
             textExpanded && selectedTextItem != null -> listOf(
                 EditorTool("Add text", "A+", emptyList()),
                 EditorTool("Split", "][", emptyList()),
@@ -470,7 +486,7 @@ fun EditorWorkspaceScreen(
                 EditorTool("Add text", "A+", emptyList()),
                 EditorTool("Auto Captions", "▣", listOf("Generate captions")),
                 EditorTool("Stickers", "♧", emptyList()),
-                EditorTool("Draw", "✎", listOf("Draw")),
+                EditorTool("Draw", "✎", emptyList()),
                 EditorTool("Text templates", "T", listOf("Text templates")),
             )
             audioExpanded && audioClipSelected -> listOf(
@@ -500,9 +516,10 @@ fun EditorWorkspaceScreen(
                 Modifier.padding(start = 9.dp).size(width = 48.dp, height = 56.dp)
                     .clip(RoundedCornerShape(5.dp)).background(Color(0xFF39393F))
                     .clickable {
-                        if ((audioExpanded && audioClipSelected) || (textExpanded && selectedTextItem != null)) {
+                        if ((audioExpanded && audioClipSelected) || (textExpanded && selectedTextItem != null) ||
+                            (overlayExpanded && selectedOverlayItem != null)) {
                             selectedTimelineItem = null
-                        } else if (audioExpanded || textExpanded) {
+                        } else if (audioExpanded || textExpanded || overlayExpanded) {
                             expandedLane = null
                         } else {
                             selectedTool = -1
@@ -511,7 +528,8 @@ fun EditorWorkspaceScreen(
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    if ((audioExpanded && audioClipSelected) || (textExpanded && selectedTextItem != null)) "≪" else "‹",
+                    if ((audioExpanded && audioClipSelected) || (textExpanded && selectedTextItem != null) ||
+                        (overlayExpanded && selectedOverlayItem != null)) "≪" else "‹",
                     color = Color(0xFFBFC0C7), fontSize = 29.sp
                 )
             }
@@ -522,10 +540,18 @@ fun EditorWorkspaceScreen(
                 horizontalArrangement = Arrangement.SpaceEvenly,
             ) {
                 bottomItems.forEachIndexed { index, tool ->
-                    val active = selectedTool == index && !audioExpanded
+                    val active = selectedTool == index && !audioExpanded && !overlayExpanded
                     Column(
                         Modifier.width(67.dp).fillMaxHeight().clickable {
-                            if (textExpanded) {
+                            if (overlayExpanded) {
+                                when (tool.label) {
+                                    "Add overlay" -> overlayPicker.launch(arrayOf("image/*", "video/*"))
+                                    "Delete" -> selectedOverlayItem?.let { onDeleteOverlay(it.id); selectedTimelineItem = null }
+                                    "Duplicate" -> selectedOverlayItem?.let { onDuplicateOverlay(it.id) }
+                                    "Split" -> selectedOverlayItem?.let { onSplitOverlay(it.id) }
+                                    else -> if (tool.actions.isNotEmpty()) selectedTool = index
+                                }
+                            } else if (textExpanded) {
                                 when (tool.label) {
                                     "Add text" -> { draftText = ""; showAddText = true }
                                     "Delete" -> selectedTextItem?.let { onDeleteText(it.id); selectedTimelineItem = null }
