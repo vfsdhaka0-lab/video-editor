@@ -97,6 +97,7 @@ data class StickerItem(
     val rotation: Float = 0f,
     val opacity: Float = 1f,
     val volume: Float = 1f,
+    val reduceNoise: Boolean = false,
     val spliceMode: String = "Normal",
     val spliceIntensity: Float = 1f,
     val animationIn: String = "None",
