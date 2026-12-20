@@ -77,6 +77,7 @@ fun EditorWorkspaceScreen(
     onDeleteOverlay: (String) -> Unit = {},
     onDuplicateOverlay: (String) -> Unit = {},
     onSplitOverlay: (String) -> Unit = {},
+    onUpdateOverlay: (StickerItem) -> Unit = {},
 ) {
     var selectedTool by remember { mutableStateOf(-1) }
     var isPlaying by remember { mutableStateOf(false) }
@@ -84,6 +85,8 @@ fun EditorWorkspaceScreen(
     var selectedTimelineItem by rememberSaveable { mutableStateOf<String?>(null) }
     var showAddText by remember { mutableStateOf(false) }
     var draftText by remember { mutableStateOf("") }
+    var overlayControl by rememberSaveable { mutableStateOf<String?>(null) }
+    var animationTab by rememberSaveable { mutableStateOf("In") }
     val context = LocalContext.current
     val overlayPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -425,7 +428,19 @@ fun EditorWorkspaceScreen(
             )
         }
 
-        if (selectedTool >= 0) {
+        val activeOverlay = savedOverlayItems.firstOrNull { it.id == selectedTimelineItem }
+        if (overlayExpanded && activeOverlay != null && overlayControl != null) {
+            OverlayControlPanel(
+                item = activeOverlay,
+                panel = overlayControl!!,
+                animationTab = animationTab,
+                onAnimationTabChange = { animationTab = it },
+                onUpdate = onUpdateOverlay,
+                onClose = { overlayControl = null },
+            )
+        }
+
+        if (selectedTool >= 0 && !(overlayExpanded && overlayControl != null)) {
             val tool = editorTools[selectedTool]
             Column(
                 Modifier.fillMaxWidth().background(Color(0xFF202025))
@@ -519,6 +534,7 @@ fun EditorWorkspaceScreen(
                         if ((audioExpanded && audioClipSelected) || (textExpanded && selectedTextItem != null) ||
                             (overlayExpanded && selectedOverlayItem != null)) {
                             selectedTimelineItem = null
+                            overlayControl = null
                         } else if (audioExpanded || textExpanded || overlayExpanded) {
                             expandedLane = null
                         } else {
@@ -546,9 +562,10 @@ fun EditorWorkspaceScreen(
                             if (overlayExpanded) {
                                 when (tool.label) {
                                     "Add overlay" -> overlayPicker.launch(arrayOf("image/*", "video/*"))
-                                    "Delete" -> selectedOverlayItem?.let { onDeleteOverlay(it.id); selectedTimelineItem = null }
+                                    "Delete" -> selectedOverlayItem?.let { onDeleteOverlay(it.id); selectedTimelineItem = null; overlayControl = null }
                                     "Duplicate" -> selectedOverlayItem?.let { onDuplicateOverlay(it.id) }
                                     "Split" -> selectedOverlayItem?.let { onSplitOverlay(it.id) }
+                                    "Volume", "Splice", "Animation" -> { overlayControl = tool.label; selectedTool = -1 }
                                     else -> if (tool.actions.isNotEmpty()) selectedTool = index
                                 }
                             } else if (textExpanded) {
@@ -708,6 +725,97 @@ private fun TimelineLaneFromPlayhead(
                 contentAlignment = Alignment.Center,
             ) {
                 Text("+", color = Color(0xFF17171B), fontSize = 25.sp, fontWeight = FontWeight.Light)
+            }
+        }
+    }
+}
+
+@Composable
+private fun OverlayControlPanel(
+    item: StickerItem,
+    panel: String,
+    animationTab: String,
+    onAnimationTabChange: (String) -> Unit,
+    onUpdate: (StickerItem) -> Unit,
+    onClose: () -> Unit,
+) {
+    val blendModes = listOf("Normal", "Darken", "Multiply", "Color Burn", "Lighten", "Screen", "Color Dodge", "Overlay", "Soft Light", "Hard Light", "Difference")
+    val animationCategories = listOf("None", "Trending", "Basic", "Light", "Glitch", "Mask", "3D", "Vibration")
+    Column(Modifier.fillMaxWidth().background(Color(0xFF202025)).padding(horizontal = 14.dp, vertical = 9.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(panel, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.weight(1f))
+            Text("Done", color = EditorAccent, modifier = Modifier.clickable(onClick = onClose).padding(5.dp))
+        }
+        when (panel) {
+            "Volume" -> {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Volume", color = Color.White, fontSize = 12.sp)
+                    Spacer(Modifier.weight(1f))
+                    Text("${(item.volume * 100).toInt()}%", color = EditorMuted, fontSize = 12.sp)
+                }
+                Slider(value = item.volume.coerceIn(0f, 10f), onValueChange = { onUpdate(item.copy(volume = it)) }, valueRange = 0f..10f)
+                Text("Reduce noise", color = EditorMuted, fontSize = 11.sp)
+            }
+            "Splice" -> {
+                Text("Blend mode", color = EditorMuted, fontSize = 11.sp)
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    blendModes.forEach { mode ->
+                        Column(
+                            Modifier.width(67.dp).clip(RoundedCornerShape(7.dp))
+                                .background(if (item.spliceMode == mode) Color(0xFF36545A) else Color(0xFF303037))
+                                .clickable { onUpdate(item.copy(spliceMode = mode)) }.padding(vertical = 8.dp, horizontal = 4.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Box(Modifier.size(38.dp).clip(RoundedCornerShape(5.dp)).background(Color(0xFF575761)), contentAlignment = Alignment.Center) {
+                                Text("◐", color = Color.White, fontSize = 20.sp)
+                            }
+                            Spacer(Modifier.height(4.dp))
+                            Text(mode, color = Color.White, fontSize = 9.sp, maxLines = 1)
+                        }
+                    }
+                }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Intensity", color = Color.White, fontSize = 12.sp)
+                    Spacer(Modifier.weight(1f))
+                    Text("${(item.spliceIntensity * 100).toInt()}%", color = EditorMuted, fontSize = 12.sp)
+                }
+                Slider(value = item.spliceIntensity.coerceIn(0f, 1f), onValueChange = { onUpdate(item.copy(spliceIntensity = it)) })
+            }
+            "Animation" -> {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    listOf("In", "Out", "Combo").forEach { tab ->
+                        Text(tab, color = if (animationTab == tab) EditorAccent else Color.White,
+                            modifier = Modifier.clickable { onAnimationTabChange(tab) }.padding(8.dp))
+                    }
+                }
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    animationCategories.forEach { category ->
+                        val chosen = when (animationTab) {
+                            "In" -> item.animationIn
+                            "Out" -> item.animationOut
+                            else -> item.animationCombo
+                        }
+                        Column(
+                            Modifier.width(66.dp).clip(RoundedCornerShape(7.dp))
+                                .background(if (chosen == category) Color(0xFF36545A) else Color(0xFF303037))
+                                .clickable {
+                                    onUpdate(when (animationTab) {
+                                        "In" -> item.copy(animationIn = category)
+                                        "Out" -> item.copy(animationOut = category)
+                                        else -> item.copy(animationCombo = category)
+                                    })
+                                }.padding(vertical = 9.dp, horizontal = 4.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Box(Modifier.size(38.dp).clip(RoundedCornerShape(5.dp)).background(Color(0xFF575761)), contentAlignment = Alignment.Center) {
+                                Text(if (category == "None") "○" else "✧", color = Color.White, fontSize = 20.sp)
+                            }
+                            Spacer(Modifier.height(4.dp))
+                            Text(category, color = Color.White, fontSize = 9.sp, maxLines = 1)
+                        }
+                    }
+                }
             }
         }
     }
