@@ -275,7 +275,10 @@ fun EditorWorkspaceScreen(
                         detectTapGestures { point ->
                             val duration = clips.sumOf { it.outputDurationMs }
                             if (duration > 0L) {
-                                val target = (point.x / size.width * duration).toLong().coerceIn(0L, duration)
+                                val timelineX = (timelineScrollState.value + point.x - size.width / 2f)
+                                    .coerceAtLeast(0f)
+                                val target = (timelineX / timelinePixelsPerSecond * 1_000f)
+                                    .toLong().coerceIn(0L, duration)
                                 playheadMs = target
                                 previewController.seekToOutput(target)
                             }
@@ -288,7 +291,10 @@ fun EditorWorkspaceScreen(
                         ) { change, _ ->
                             val duration = clips.sumOf { it.outputDurationMs }
                             if (duration > 0L) {
-                                val target = (change.position.x / size.width * duration).toLong().coerceIn(0L, duration)
+                                val timelineX = (timelineScrollState.value + change.position.x - size.width / 2f)
+                                    .coerceAtLeast(0f)
+                                val target = (timelineX / timelinePixelsPerSecond * 1_000f)
+                                    .toLong().coerceIn(0L, duration)
                                 playheadMs = target
                                 previewController.seekToOutput(target)
                             }
@@ -327,6 +333,14 @@ fun EditorWorkspaceScreen(
                         Modifier.width(playheadX + timelineContentWidth).fillMaxHeight()
                             .horizontalScroll(timelineScrollState)
                     ) {
+                    Box(
+                        Modifier.align(Alignment.CenterEnd).padding(end = 7.dp)
+                            .size(32.dp).clip(RoundedCornerShape(5.dp))
+                            .background(Color.White).clickable(onClick = onAddClips),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text("+", color = Color(0xFF17171B), fontSize = 25.sp, fontWeight = FontWeight.Light)
+                    }
                     Column(
                         Modifier.width(playheadX).fillMaxHeight().padding(end = 14.dp),
                         horizontalAlignment = Alignment.End,
@@ -909,32 +923,12 @@ private fun MainVideoTimelineLane(
                     )
                 }
             }
-            Box(
-                Modifier.width(38.dp).fillMaxHeight().padding(start = 3.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Box(
-                    Modifier.size(32.dp).clip(RoundedCornerShape(5.dp))
-                        .background(Color.White).clickable(onClick = onAddClips),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text("+", color = Color(0xFF17171B), fontSize = 25.sp, fontWeight = FontWeight.Light)
-                }
-            }
         }
     }
 }
 @Composable
 private fun EmptyMainVideoLane(modifier: Modifier, onAddClips: () -> Unit) {
-    Box(modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
-        Box(
-            Modifier.size(32.dp).clip(RoundedCornerShape(5.dp))
-                .background(Color.White).clickable(onClick = onAddClips),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text("+", color = Color(0xFF17171B), fontSize = 25.sp, fontWeight = FontWeight.Light)
-        }
-    }
+    Box(modifier.fillMaxWidth()) { }
 }
 
 @Composable
