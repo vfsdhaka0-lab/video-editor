@@ -323,12 +323,7 @@ fun EditorWorkspaceScreen(
                                         }
                                     }
                                     "Overlay" -> {
-                                        if (savedOverlayItems.isEmpty()) {
-                                            EmptyAddLane(
-                                                Modifier.height(42.dp), "▧  Add overlay",
-                                                onClick = { overlayPicker.launch(arrayOf("image/*", "video/*")) }
-                                            )
-                                        } else {
+                                        if (savedOverlayItems.isNotEmpty()) {
                                             savedOverlayItems.forEach { item ->
                                                 TimelineItemBar(
                                                     Modifier.height(40.dp), Color(0xFF7650A8),
