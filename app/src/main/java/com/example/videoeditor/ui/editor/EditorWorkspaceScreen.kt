@@ -304,7 +304,7 @@ fun EditorWorkspaceScreen(
                     val playheadX = maxWidth / 2
                     Row(Modifier.fillMaxSize()) {
                     Column(
-                        Modifier.width(playheadX).fillMaxHeight().padding(end = 14.dp),
+                        Modifier.width(playheadX).fillMaxHeight().padding(end = 28.dp),
                         horizontalAlignment = Alignment.End,
                         verticalArrangement = Arrangement.spacedBy(3.dp),
                     ) {
