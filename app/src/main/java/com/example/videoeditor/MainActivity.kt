@@ -135,6 +135,14 @@ class MainActivity : ComponentActivity() {
                             val id = activeProjectId ?: UUID.randomUUID().toString().also { activeProjectId = it }
                             scope.launch { container.projectRepository.save(id, "Untitled project", updated) }
                         },
+                        onDeleteText = { itemId ->
+                            val updated = activeProject.copy(
+                                texts = activeProject.texts.filterNot { it.id == itemId }
+                            )
+                            activeProject = updated
+                            val id = activeProjectId ?: UUID.randomUUID().toString().also { activeProjectId = it }
+                            scope.launch { container.projectRepository.save(id, "Untitled project", updated) }
+                        },
                     )
                     Screen.AddMore -> {
                         BackHandler { screen = Screen.Editor }
