@@ -95,6 +95,12 @@ data class StickerItem(
     val scale: Float = 1f,
     val rotation: Float = 0f,
     val opacity: Float = 1f,
+    val volume: Float = 1f,
+    val spliceMode: String = "Normal",
+    val spliceIntensity: Float = 1f,
+    val animationIn: String = "None",
+    val animationOut: String = "None",
+    val animationCombo: String = "None",
 )
 
 data class MusicTrack(val uri: String, val name: String, val durationMs: Long = 0L)
