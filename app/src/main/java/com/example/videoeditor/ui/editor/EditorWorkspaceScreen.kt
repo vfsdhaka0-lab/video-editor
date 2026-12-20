@@ -488,8 +488,8 @@ fun EditorWorkspaceScreen(
 
         val audioClipSelected = audioExpanded && savedAudioName != null &&
             selectedTimelineItem == "audio"
-        val mainVideoSelected = expandedLane == null && hasVideoClips &&
-            selectedTimelineItem == "video"
+        val mainVideoSelected = expandedLane == null &&
+            clips.any { it.id == selectedTimelineItem }
         val bottomItems = when {
             mainVideoSelected -> listOf(
                 EditorTool("Split", "Ⅱ", emptyList()),
@@ -707,10 +707,13 @@ private fun MainVideoTimelineLane(
         if (clips.isEmpty()) {
             EmptyMainVideoLane(Modifier.height(52.dp), onAddClips)
         } else {
+            var clipStartMs = 0L
             clips.forEach { clip ->
+                val startMs = clipStartMs
+                clipStartMs += clip.outputDurationMs
                 TimelineItemBar(
                     Modifier.height(52.dp), Color(0xFF35353A),
-                    clip.name, 0L, clip.outputDurationMs,
+                    clip.name, startMs, clip.outputDurationMs,
                     totalDurationMs.coerceAtLeast(clips.sumOf { it.outputDurationMs }),
                     clip.id, selectedClipId == clip.id,
                 ) { onSelectClip(clip.id) }
