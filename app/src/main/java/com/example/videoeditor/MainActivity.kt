@@ -143,6 +143,33 @@ class MainActivity : ComponentActivity() {
                             val id = activeProjectId ?: UUID.randomUUID().toString().also { activeProjectId = it }
                             scope.launch { container.projectRepository.save(id, "Untitled project", updated) }
                         },
+                        onDuplicateText = { itemId ->
+                            val source = activeProject.texts.firstOrNull { it.id == itemId }
+                            if (source != null) {
+                                val copy = source.copy(id = UUID.randomUUID().toString())
+                                val updated = activeProject.copy(texts = activeProject.texts + copy)
+                                activeProject = updated
+                                val id = activeProjectId ?: UUID.randomUUID().toString().also { activeProjectId = it }
+                                scope.launch { container.projectRepository.save(id, "Untitled project", updated) }
+                            }
+                        },
+                        onSplitText = { itemId ->
+                            val source = activeProject.texts.firstOrNull { it.id == itemId }
+                            if (source != null && source.endMs - source.startMs >= 2_000L) {
+                                val midpoint = source.startMs + (source.endMs - source.startMs) / 2L
+                                val first = source.copy(endMs = midpoint)
+                                val second = source.copy(
+                                    id = UUID.randomUUID().toString(),
+                                    startMs = midpoint,
+                                )
+                                val updated = activeProject.copy(
+                                    texts = activeProject.texts.map { if (it.id == itemId) first else it } + second
+                                )
+                                activeProject = updated
+                                val id = activeProjectId ?: UUID.randomUUID().toString().also { activeProjectId = it }
+                                scope.launch { container.projectRepository.save(id, "Untitled project", updated) }
+                            }
+                        },
                     )
                     Screen.AddMore -> {
                         BackHandler { screen = Screen.Editor }
