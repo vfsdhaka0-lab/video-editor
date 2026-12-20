@@ -329,6 +329,14 @@ fun EditorWorkspaceScreen(
                     val timelineViewportWidth = maxWidth - playheadX - 5.dp
                     val timelineContentWidth = timelineViewportWidth +
                         (timelineDurationMs.coerceAtLeast(5_000L) / 1_000f * 48f).dp
+                    Box(
+                        Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 7.dp)
+                            .size(32.dp).clip(RoundedCornerShape(5.dp))
+                            .background(Color.White).clickable(onClick = onAddClips),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text("+", color = Color(0xFF17171B), fontSize = 25.sp, fontWeight = FontWeight.Light)
+                    }
                     Row(
                         Modifier.width(playheadX + timelineContentWidth + 39.dp).fillMaxHeight()
                             .horizontalScroll(timelineScrollState)
@@ -508,14 +516,6 @@ fun EditorWorkspaceScreen(
                             }
                         }
                     }
-                    }
-                    Box(
-                        Modifier.padding(start = 7.dp).size(32.dp)
-                            .clip(RoundedCornerShape(5.dp))
-                            .background(Color.White).clickable(onClick = onAddClips),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text("+", color = Color(0xFF17171B), fontSize = 25.sp, fontWeight = FontWeight.Light)
                     }
                     }
                 }
