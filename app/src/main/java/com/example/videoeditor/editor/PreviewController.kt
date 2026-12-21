@@ -132,12 +132,24 @@ class PreviewController(context: Context) {
     }
 
     fun togglePlay() {
+        togglePlayFromOutput(currentOutputPositionMs())
+    }
+
+    /**
+     * Starts playback from the timeline's current playhead, not from a stale decoder position.
+     * The seek is issued before play so a scroll-to-play handoff resumes at the visible position.
+     */
+    fun togglePlayFromOutput(outputMs: Long) {
         if (player.isPlaying) {
             player.pause()
-        } else {
-            if (player.playbackState == Player.STATE_ENDED) seekToOutput(0L)
-            player.play()
+            return
         }
+        if (clips.isEmpty()) return
+        val total = clips.sumOf { it.outputDurationMs }
+        val target = outputMs.coerceIn(0L, (total - 1L).coerceAtLeast(0L))
+        player.setSeekParameters(SeekParameters.EXACT)
+        seekToOutput(target)
+        player.play()
     }
 
     fun pause() = player.pause()
