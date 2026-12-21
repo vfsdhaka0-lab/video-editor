@@ -324,7 +324,7 @@ fun EditorWorkspaceScreen(
                         }
                     },
             ) {
-                val rulerOrigin = maxWidth / 2 - 14.dp
+                val rulerOrigin = maxWidth / 2
                 Row(
                     Modifier.offset {
                         androidx.compose.ui.unit.IntOffset(
