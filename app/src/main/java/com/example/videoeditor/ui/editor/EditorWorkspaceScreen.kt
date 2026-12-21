@@ -152,7 +152,13 @@ fun EditorWorkspaceScreen(
                         previewController.setSeekExact(false)
                         previewController.seekToOutput(target)
                     } else if (!scrolling) {
+                        // Finish the gesture with an exact seek at the final visible playhead
+                        // position. This is also the position used by the Play button.
+                        val target = (scrollPx / timelinePixelsPerSecond * 1_000f)
+                            .toLong().coerceIn(0L, (duration - 1L).coerceAtLeast(0L))
+                        playheadMs = target
                         previewController.setSeekExact(true)
+                        previewController.seekToOutput(target)
                     }
                 }
         }
@@ -263,7 +269,7 @@ fun EditorWorkspaceScreen(
                         modifier = Modifier.clickable { previewFullscreen = true }.padding(8.dp))
                 }
                 IconButton(
-                    onClick = { if (clips.isNotEmpty()) previewController.togglePlay() },
+                    onClick = { if (clips.isNotEmpty()) previewController.togglePlayFromOutput(playheadMs) },
                     modifier = Modifier.align(Alignment.Center).size(42.dp),
                 ) {
                     Icon(
@@ -814,7 +820,7 @@ fun EditorWorkspaceScreen(
                     Icon(Icons.Default.Close, contentDescription = "Exit fullscreen preview", tint = Color.White)
                 }
                 IconButton(
-                    onClick = { if (clips.isNotEmpty()) previewController.togglePlay() },
+                    onClick = { if (clips.isNotEmpty()) previewController.togglePlayFromOutput(playheadMs) },
                     modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp).size(52.dp),
                 ) {
                     Icon(
