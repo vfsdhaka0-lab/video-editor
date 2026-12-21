@@ -142,18 +142,24 @@ fun EditorWorkspaceScreen(
     LaunchedEffect(timelineScrollState, previewController, clips, isPlaying) {
         val duration = clips.sumOf { it.outputDurationMs }
         if (duration > 0L) {
+            var lastPreviewSeekMs = 0L
             snapshotFlow { timelineScrollState.isScrollInProgress to timelineScrollState.value }
                 .collect { (scrolling, scrollPx) ->
                     if (scrolling && !isPlaying) {
                         val target = (scrollPx / timelinePixelsPerSecond * 1_000f)
                             .toLong().coerceIn(0L, (duration - 1L).coerceAtLeast(0L))
+                        // Keep the visible clock/playhead fully responsive, but don't flood
+                        // ExoPlayer with a decoder seek for every tiny scroll delta.
                         playheadMs = target
                         previewController.pause()
-                        previewController.setSeekExact(false)
-                        previewController.seekToOutput(target)
-                    } else if (!scrolling) {
-                        // Finish the gesture with an exact seek at the final visible playhead
-                        // position. This is also the position used by the Play button.
+                        val now = android.os.SystemClock.elapsedRealtime()
+                        if (now - lastPreviewSeekMs >= 90L) {
+                            lastPreviewSeekMs = now
+                            previewController.setSeekExact(false)
+                            previewController.seekToOutput(target)
+                        }
+                    } else if (!scrolling && !isPlaying) {
+                        // One accurate seek after the gesture, so Play starts on the final frame.
                         val target = (scrollPx / timelinePixelsPerSecond * 1_000f)
                             .toLong().coerceIn(0L, (duration - 1L).coerceAtLeast(0L))
                         playheadMs = target
