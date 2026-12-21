@@ -332,7 +332,7 @@ fun EditorWorkspaceScreen(
                     val timelineContentWidth = timelineViewportWidth +
                         (timelineDurationMs.coerceAtLeast(5_000L) / 1_000f * 48f).dp
                     Box(
-                        Modifier.align(Alignment.TopEnd).padding(top = 0.dp, end = 7.dp)
+                        Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 7.dp)
                             .size(32.dp).clip(RoundedCornerShape(5.dp))
                             .background(Color.White).clickable(onClick = onAddClips),
                         contentAlignment = Alignment.Center,
