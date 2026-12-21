@@ -137,6 +137,26 @@ fun EditorWorkspaceScreen(
     LaunchedEffect(playheadMs) {
         if (!isPlaying) timelineScrollState.scrollTo((playheadMs.coerceAtLeast(0L) / 1_000f * timelinePixelsPerSecond).toInt())
     }
+    // When the user scrolls the timeline beneath the fixed playhead, seek the preview
+    // and update the displayed time from the new scroll position.
+    LaunchedEffect(timelineScrollState, previewController, clips, isPlaying) {
+        val duration = clips.sumOf { it.outputDurationMs }
+        if (duration > 0L) {
+            snapshotFlow { timelineScrollState.isScrollInProgress to timelineScrollState.value }
+                .collect { (scrolling, scrollPx) ->
+                    if (scrolling && !isPlaying) {
+                        val target = (scrollPx / timelinePixelsPerSecond * 1_000f)
+                            .toLong().coerceIn(0L, (duration - 1L).coerceAtLeast(0L))
+                        playheadMs = target
+                        previewController.pause()
+                        previewController.setSeekExact(false)
+                        previewController.seekToOutput(target)
+                    } else if (!scrolling) {
+                        previewController.setSeekExact(true)
+                    }
+                }
+        }
+    }
     val overlayPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri: Uri? ->
