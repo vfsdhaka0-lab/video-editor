@@ -324,7 +324,8 @@ fun EditorWorkspaceScreen(
                         }
                     },
             ) {
-                val rulerOrigin = maxWidth / 2
+                // Place the ':' in the 00:00 label directly on the fixed playhead.
+                val rulerOrigin = maxWidth / 2 - 13.dp
                 Row(
                     Modifier.offset {
                         androidx.compose.ui.unit.IntOffset(
