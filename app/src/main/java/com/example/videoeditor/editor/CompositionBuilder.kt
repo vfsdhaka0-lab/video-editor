@@ -5,7 +5,7 @@ package com.example.videoeditor.editor
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Matrix
-import android.util.Size
+import androidx.media3.common.util.Size
 import androidx.media3.common.C
 import androidx.media3.common.Effect
 import androidx.media3.common.OverlaySettings
@@ -54,7 +54,11 @@ object CompositionBuilder {
         val (outW, outH) = outputSize(project, resolution)
 
         val items = project.clips.map { clip -> editedItem(clip, outW, outH) }
-        val sequences = mutableListOf(EditedMediaItemSequence.Builder(*items.toTypedArray()).build())
+        val sequences = mutableListOf(
+            EditedMediaItemSequence.Builder(setOf(C.TRACK_TYPE_AUDIO, C.TRACK_TYPE_VIDEO))
+                .addItems(items)
+                .build()
+        )
         val videoOverlays = project.stickers.filter {
             it.kind == com.example.videoeditor.domain.model.StickerKind.Video &&
                 it.startMs < project.totalDurationMs && it.endMs > it.startMs && it.content.isNotBlank()
@@ -219,7 +223,10 @@ object CompositionBuilder {
                 .setRemoveVideo(true)
                 .setEffects(Effects(processors, emptyList<Effect>()))
                 .build()
-            return EditedMediaItemSequence.Builder(item).setIsLooping(true).build()
+            return EditedMediaItemSequence.Builder(setOf(C.TRACK_TYPE_AUDIO))
+                .addItem(item)
+                .setIsLooping(true)
+                .build()
         }
 
         val items = mutableListOf<EditedMediaItem>()
@@ -251,7 +258,9 @@ object CompositionBuilder {
             remaining -= length
             first = false
         }
-        return EditedMediaItemSequence.Builder(*items.toTypedArray()).build()
+        return EditedMediaItemSequence.Builder(setOf(C.TRACK_TYPE_AUDIO))
+            .addItems(items)
+            .build()
     }
 }
 
