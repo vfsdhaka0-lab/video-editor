@@ -143,9 +143,11 @@ fun EditorWorkspaceScreen(
         val duration = clips.sumOf { it.outputDurationMs }
         if (duration > 0L) {
             var lastPreviewSeekMs = 0L
+            var wasUserScrolling = false
             snapshotFlow { timelineScrollState.isScrollInProgress to timelineScrollState.value }
                 .collect { (scrolling, scrollPx) ->
                     if (scrolling && !isPlaying) {
+                        wasUserScrolling = true
                         val target = (scrollPx / timelinePixelsPerSecond * 1_000f)
                             .toLong().coerceIn(0L, (duration - 1L).coerceAtLeast(0L))
                         // Keep the visible clock/playhead fully responsive, but don't flood
@@ -158,8 +160,11 @@ fun EditorWorkspaceScreen(
                             previewController.setSeekExact(false)
                             previewController.seekToOutput(target)
                         }
-                    } else if (!scrolling && !isPlaying) {
-                        // One accurate seek after the gesture, so Play starts on the final frame.
+                    } else if (!scrolling && !isPlaying && wasUserScrolling) {
+                        // Only finalize a seek after a real user scroll. Playback ending also
+                        // makes isPlaying false; seeking again there can leave the last frame
+                        // stuck in BUFFERING with the loading spinner visible.
+                        wasUserScrolling = false
                         val target = (scrollPx / timelinePixelsPerSecond * 1_000f)
                             .toLong().coerceIn(0L, (duration - 1L).coerceAtLeast(0L))
                         playheadMs = target
