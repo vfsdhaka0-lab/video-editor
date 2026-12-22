@@ -116,7 +116,7 @@ object CompositionBuilder {
         val edited = EditedMediaItem.Builder(mediaItem)
             .setEffects(Effects(processors, emptyList<Effect>()))
             .build()
-        return EditedMediaItemSequence.Builder(setOf(C.TRACK_TYPE_AUDIO, C.TRACK_TYPE_VIDEO))
+        return EditedMediaItemSequence.Builder(emptyList<EditedMediaItem>())
             .experimentalSetForceAudioTrack(true)
             .addGap(startMs * 1_000L)
             .addItem(edited)
@@ -132,7 +132,7 @@ object CompositionBuilder {
         private val outputWidth: Int,
         private val outputHeight: Int,
     ) : VideoCompositorSettings {
-        override fun getOutputSize(inputSizes: List<Size>): Size =
+        override fun getOutputSize(inputSizes: MutableList<Size>): Size =
             Size(outputWidth, outputHeight)
 
         override fun getOverlaySettings(inputId: Int, presentationTimeUs: Long): OverlaySettings {
