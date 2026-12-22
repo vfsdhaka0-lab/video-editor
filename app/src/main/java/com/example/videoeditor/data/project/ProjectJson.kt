@@ -26,7 +26,7 @@ internal object ProjectJson {
     fun encode(saved: SavedProject): String {
         val p = saved.project
         return JSONObject().apply {
-            put("version", 3)
+            put("version", 4)
             put("id", saved.id)
             put("name", saved.name)
             put("updatedAt", saved.updatedAt)
