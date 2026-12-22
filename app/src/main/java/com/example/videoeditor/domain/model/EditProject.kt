@@ -82,7 +82,7 @@ data class TextItem(
     val isCaption: Boolean = false,
 )
 
-enum class StickerKind { Emoji, Image }
+enum class StickerKind { Emoji, Image, Video }
 
 /** An emoji or an image shown on top of the video. [content] is the emoji or the image file's URI. */
 data class StickerItem(
