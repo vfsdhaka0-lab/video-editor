@@ -103,6 +103,10 @@ data class StickerItem(
     val animationIn: String = "None",
     val animationOut: String = "None",
     val animationCombo: String = "None",
+    /** Source-video trim offset used by video overlays; zero for images and emoji. */
+    val sourceStartMs: Long = 0L,
+    /** Original video duration, used to keep timeline trims within the source. */
+    val sourceDurationMs: Long = 0L,
 )
 
 data class MusicTrack(val uri: String, val name: String, val durationMs: Long = 0L)
