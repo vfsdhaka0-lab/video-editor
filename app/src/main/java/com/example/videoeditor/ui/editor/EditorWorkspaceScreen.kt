@@ -36,10 +36,14 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import com.example.videoeditor.domain.model.TextItem
 import com.example.videoeditor.domain.model.StickerItem
+import com.example.videoeditor.domain.model.StickerKind
+import coil.compose.AsyncImage
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -271,6 +275,7 @@ fun EditorWorkspaceScreen(
                     } else if (hasVideoClips) {
                         Text("Loading video…", color = Color(0xFF777780), fontSize = 13.sp)
                     }
+                    PreviewStickerLayer(savedOverlayItems, playheadMs)
                 }
             }
             // The play control is anchored to the exact horizontal center, independent of side controls.
@@ -814,18 +819,23 @@ fun EditorWorkspaceScreen(
                 Modifier.fillMaxSize().background(Color.Black),
                 contentAlignment = Alignment.Center,
             ) {
-                if (clips.isNotEmpty()) {
-                    AndroidView(
-                        modifier = Modifier.fillMaxWidth().aspectRatio(9f / 16f),
-                        factory = { viewContext -> PlayerView(viewContext).apply {
-                            player = previewController.player
-                            useController = false
-                            setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
-                        } },
-                        update = { it.player = previewController.player },
-                    )
-                } else {
-                    Text("No video", color = Color.White, fontSize = 14.sp)
+                BoxWithConstraints(
+                    Modifier.fillMaxWidth().aspectRatio(9f / 16f)
+                ) {
+                    if (clips.isNotEmpty()) {
+                        AndroidView(
+                            modifier = Modifier.fillMaxSize(),
+                            factory = { viewContext -> PlayerView(viewContext).apply {
+                                player = previewController.player
+                                useController = false
+                                setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
+                            } },
+                            update = { it.player = previewController.player },
+                        )
+                        PreviewStickerLayer(savedOverlayItems, playheadMs)
+                    } else {
+                        Text("No video", color = Color.White, fontSize = 14.sp)
+                    }
                 }
                 IconButton(
                     onClick = { previewFullscreen = false },
@@ -866,6 +876,56 @@ fun EditorWorkspaceScreen(
         }
     }
 }
+
+
+/**
+ * Draws overlays only while the output playhead is inside their timeline interval.
+ * This layer sits above PlayerView and follows the same playback/scrub clock.
+ */
+@Composable
+private fun PreviewStickerLayer(
+    items: List<StickerItem>,
+    playheadMs: Long,
+) {
+    val visibleItems = items.filter { playheadMs >= it.startMs && playheadMs < it.endMs }
+    if (visibleItems.isEmpty()) return
+
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val frameWidth = maxWidth
+        val frameHeight = maxHeight
+        visibleItems.forEach { item ->
+            val stickerSize = frameWidth * (0.25f * item.scale.coerceAtLeast(0.05f))
+            Box(
+                Modifier
+                    .offset(
+                        x = frameWidth * item.x.coerceIn(0f, 1f) - stickerSize / 2f,
+                        y = frameHeight * item.y.coerceIn(0f, 1f) - stickerSize / 2f,
+                    )
+                    .size(stickerSize)
+                    .graphicsLayer {
+                        rotationZ = item.rotation
+                        alpha = item.opacity.coerceIn(0f, 1f)
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                when (item.kind) {
+                    StickerKind.Image -> AsyncImage(
+                        model = item.content,
+                        contentDescription = "Overlay image",
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Fit,
+                    )
+                    StickerKind.Emoji -> Text(
+                        text = item.content,
+                        fontSize = (stickerSize.value * 0.8f).sp,
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+    }
+}
+
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
