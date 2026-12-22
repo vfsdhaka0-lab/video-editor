@@ -104,13 +104,18 @@ object CompositionBuilder {
     ): EditedMediaItemSequence {
         val startMs = item.startMs.coerceAtLeast(0L)
         val endMs = item.endMs.coerceAtMost(totalDurationMs)
-        val durationMs = (endMs - startMs).coerceAtLeast(1L)
+        val requestedDurationMs = (endMs - startMs).coerceAtLeast(1L)
+        val sourceStartMs = item.sourceStartMs.coerceAtLeast(0L)
+        val availableSourceMs = if (item.sourceDurationMs > 0L) {
+            (item.sourceDurationMs - sourceStartMs).coerceAtLeast(1L)
+        } else requestedDurationMs
+        val durationMs = minOf(requestedDurationMs, availableSourceMs).coerceAtLeast(1L)
         val mediaItem = MediaItem.Builder()
             .setUri(item.content)
             .setClippingConfiguration(
                 MediaItem.ClippingConfiguration.Builder()
-                    .setStartPositionMs(0L)
-                    .setEndPositionMs(durationMs)
+                    .setStartPositionMs(sourceStartMs)
+                    .setEndPositionMs(sourceStartMs + durationMs)
                     .build()
             )
             .build()
@@ -124,7 +129,8 @@ object CompositionBuilder {
             .addGap(startMs * 1_000L)
             .addItem(edited)
             .apply {
-                val trailingMs = (totalDurationMs - endMs).coerceAtLeast(0L)
+                val actualTimelineEndMs = (startMs + durationMs).coerceAtMost(totalDurationMs)
+                val trailingMs = (totalDurationMs - actualTimelineEndMs).coerceAtLeast(0L)
                 if (trailingMs > 0L) addGap(trailingMs * 1_000L)
             }
             .build()
