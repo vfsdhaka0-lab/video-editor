@@ -295,33 +295,55 @@ class MainActivity : ComponentActivity() {
                         },
                         onSplitOverlay = { itemId, requestedPlayheadMs ->
                             val source = activeProject.stickers.firstOrNull { it.id == itemId }
-                            val splitAtMs = requestedPlayheadMs.coerceIn(
-                                source?.startMs ?: 0L,
-                                source?.endMs ?: 0L,
-                            )
-                            // A split is valid only strictly inside the selected overlay,
-                            // leaving at least 1 ms on both sides.
-                            if (source != null &&
-                                splitAtMs > source.startMs &&
-                                splitAtMs < source.endMs
-                            ) {
-                                val firstDuration = splitAtMs - source.startMs
-                                val secondDuration = source.endMs - splitAtMs
-                                val first = source.copy(endMs = splitAtMs)
-                                val second = source.copy(
-                                    id = UUID.randomUUID().toString(),
-                                    startMs = splitAtMs,
-                                    sourceStartMs = source.sourceStartMs + firstDuration,
-                                    sourceDurationMs = source.sourceDurationMs,
-                                )
-                                val updated = activeProject.copy(
-                                    stickers = activeProject.stickers.flatMap {
-                                        if (it.id == itemId) listOf(first, second) else listOf(it)
+                            if (source != null) {
+                                // Use the timeline playhead timestamp as-is. Never split at a
+                                // midpoint or at a rounded/derived clip position.
+                                val splitAtMs = requestedPlayheadMs
+                                val clipStartMs = source.startMs.coerceAtLeast(0L)
+                                val clipEndMs = source.endMs
+                                val sourceStartMs = source.sourceStartMs.coerceAtLeast(0L)
+                                val firstDurationMs = splitAtMs - clipStartMs
+                                val secondDurationMs = clipEndMs - splitAtMs
+                                val sourceSplitMs = if (firstDurationMs >= 0L &&
+                                    sourceStartMs <= Long.MAX_VALUE - firstDurationMs
+                                ) sourceStartMs + firstDurationMs else Long.MAX_VALUE
+
+                                // Both pieces must be non-empty, and the second piece's
+                                // source offset must remain inside the original media.
+                                val sourcePositionValid = source.sourceDurationMs <= 0L ||
+                                    (sourceSplitMs < source.sourceDurationMs &&
+                                        secondDurationMs <= source.sourceDurationMs - sourceSplitMs)
+
+                                if (splitAtMs > clipStartMs &&
+                                    splitAtMs < clipEndMs &&
+                                    firstDurationMs > 0L &&
+                                    secondDurationMs > 0L &&
+                                    sourcePositionValid
+                                ) {
+                                    val first = source.copy(
+                                        startMs = clipStartMs,
+                                        endMs = splitAtMs,
+                                        sourceStartMs = sourceStartMs,
+                                    )
+                                    val second = source.copy(
+                                        id = UUID.randomUUID().toString(),
+                                        startMs = splitAtMs,
+                                        endMs = clipEndMs,
+                                        sourceStartMs = sourceSplitMs,
+                                    )
+                                    val updated = activeProject.copy(
+                                        stickers = activeProject.stickers.flatMap { item ->
+                                            if (item.id == itemId) listOf(first, second) else listOf(item)
+                                        }
+                                    )
+                                    activeProject = updated
+                                    val id = activeProjectId ?: UUID.randomUUID().toString().also {
+                                        activeProjectId = it
                                     }
-                                )
-                                activeProject = updated
-                                val id = activeProjectId ?: UUID.randomUUID().toString().also { activeProjectId = it }
-                                scope.launch { container.projectRepository.save(id, "Untitled project", updated) }
+                                    scope.launch {
+                                        container.projectRepository.save(id, "Untitled project", updated)
+                                    }
+                                }
                             }
                         },
                     )
