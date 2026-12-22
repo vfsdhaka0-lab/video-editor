@@ -137,33 +137,34 @@ fun EditorWorkspaceScreen(
     LaunchedEffect(playheadMs) {
         if (!isPlaying) timelineScrollState.scrollTo((playheadMs.coerceAtLeast(0L) / 1_000f * timelinePixelsPerSecond).toInt())
     }
-    // When the user scrolls the timeline beneath the fixed playhead, seek the preview
-    // and update the displayed time from the new scroll position.
-    LaunchedEffect(timelineScrollState, previewController, clips, isPlaying) {
+    // Keep the latest playback state without restarting the scroll observer.
+    val currentIsPlaying by rememberUpdatedState(isPlaying)
+
+    // A real finger scroll pauses playback immediately and scrubs the preview
+    // beneath the fixed playhead. Programmatic playback scrolling is not treated
+    // as a user gesture because it does not set isScrollInProgress.
+    LaunchedEffect(timelineScrollState, previewController, clips) {
         val duration = clips.sumOf { it.outputDurationMs }
         if (duration > 0L) {
             var lastPreviewSeekMs = 0L
             var wasUserScrolling = false
             snapshotFlow { timelineScrollState.isScrollInProgress to timelineScrollState.value }
                 .collect { (scrolling, scrollPx) ->
-                    if (scrolling && !isPlaying) {
+                    if (scrolling) {
                         wasUserScrolling = true
+                        if (currentIsPlaying) previewController.pause()
                         val target = (scrollPx / timelinePixelsPerSecond * 1_000f)
                             .toLong().coerceIn(0L, (duration - 1L).coerceAtLeast(0L))
-                        // Keep the visible clock/playhead fully responsive, but don't flood
-                        // ExoPlayer with a decoder seek for every tiny scroll delta.
+                        // Update the clock immediately while throttling decoder seeks.
                         playheadMs = target
-                        previewController.pause()
                         val now = android.os.SystemClock.elapsedRealtime()
                         if (now - lastPreviewSeekMs >= 90L) {
                             lastPreviewSeekMs = now
                             previewController.setSeekExact(false)
                             previewController.seekToOutput(target)
                         }
-                    } else if (!scrolling && !isPlaying && wasUserScrolling) {
-                        // Only finalize a seek after a real user scroll. Playback ending also
-                        // makes isPlaying false; seeking again there can leave the last frame
-                        // stuck in BUFFERING with the loading spinner visible.
+                    } else if (!scrolling && wasUserScrolling) {
+                        // Finish the user's scrub with one exact seek.
                         wasUserScrolling = false
                         val target = (scrollPx / timelinePixelsPerSecond * 1_000f)
                             .toLong().coerceIn(0L, (duration - 1L).coerceAtLeast(0L))
