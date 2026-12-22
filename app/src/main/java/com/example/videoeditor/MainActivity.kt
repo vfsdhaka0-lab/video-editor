@@ -293,18 +293,31 @@ class MainActivity : ComponentActivity() {
                             val id = activeProjectId ?: UUID.randomUUID().toString().also { activeProjectId = it }
                             scope.launch { container.projectRepository.save(id, "Untitled project", updated) }
                         },
-                        onSplitOverlay = { itemId ->
+                        onSplitOverlay = { itemId, requestedPlayheadMs ->
                             val source = activeProject.stickers.firstOrNull { it.id == itemId }
-                            if (source != null && source.endMs - source.startMs >= 2_000L) {
-                                val midpoint = source.startMs + (source.endMs - source.startMs) / 2L
-                                val first = source.copy(endMs = midpoint)
+                            val splitAtMs = requestedPlayheadMs.coerceIn(
+                                source?.startMs ?: 0L,
+                                source?.endMs ?: 0L,
+                            )
+                            // A split is valid only strictly inside the selected overlay,
+                            // leaving at least 1 ms on both sides.
+                            if (source != null &&
+                                splitAtMs > source.startMs &&
+                                splitAtMs < source.endMs
+                            ) {
+                                val firstDuration = splitAtMs - source.startMs
+                                val secondDuration = source.endMs - splitAtMs
+                                val first = source.copy(endMs = splitAtMs)
                                 val second = source.copy(
                                     id = UUID.randomUUID().toString(),
-                                    startMs = midpoint,
-                                    sourceStartMs = source.sourceStartMs + (midpoint - source.startMs),
+                                    startMs = splitAtMs,
+                                    sourceStartMs = source.sourceStartMs + firstDuration,
+                                    sourceDurationMs = source.sourceDurationMs,
                                 )
                                 val updated = activeProject.copy(
-                                    stickers = activeProject.stickers.map { if (it.id == itemId) first else it } + second
+                                    stickers = activeProject.stickers.flatMap {
+                                        if (it.id == itemId) listOf(first, second) else listOf(it)
+                                    }
                                 )
                                 activeProject = updated
                                 val id = activeProjectId ?: UUID.randomUUID().toString().also { activeProjectId = it }
