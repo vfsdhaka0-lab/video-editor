@@ -1120,12 +1120,33 @@ private fun OverlayTimelineItemBar(
                                 detectDragGestures { change, amount ->
                                     val current = latestItem
                                     val requested = (amount.x / density / 48f * 1_000f).toLong()
-                                    val maxDuration = if (current.sourceDurationMs > 0L)
-                                        (current.sourceDurationMs - current.sourceStartMs).coerceAtLeast(500L)
-                                    else Long.MAX_VALUE
-                                    val newEnd = (current.endMs + requested)
-                                        .coerceIn(current.startMs + 500L, current.startMs + maxDuration)
-                                    latestUpdate(current.copy(endMs = newEnd))
+                                    val safeStart = current.startMs.coerceAtLeast(0L)
+                                    val safeSourceStart = current.sourceStartMs.coerceAtLeast(0L)
+                                    val maxDuration = if (current.sourceDurationMs > 0L) {
+                                        (current.sourceDurationMs - safeSourceStart).coerceAtLeast(500L)
+                                    } else {
+                                        Long.MAX_VALUE
+                                    }
+                                    val minEnd = if (safeStart > Long.MAX_VALUE - 500L) {
+                                        Long.MAX_VALUE
+                                    } else {
+                                        safeStart + 500L
+                                    }
+                                    val maxEnd = if (maxDuration == Long.MAX_VALUE ||
+                                        safeStart > Long.MAX_VALUE - maxDuration
+                                    ) {
+                                        Long.MAX_VALUE
+                                    } else {
+                                        maxOf(minEnd, safeStart + maxDuration)
+                                    }
+                                    val requestedEnd = when {
+                                        requested > 0L && current.endMs > Long.MAX_VALUE - requested -> Long.MAX_VALUE
+                                        requested < 0L && current.endMs < Long.MIN_VALUE - requested -> Long.MIN_VALUE
+                                        else -> current.endMs + requested
+                                    }
+                                    val newEnd = requestedEnd.coerceIn(minEnd, maxEnd)
+                                    latestUpdate(current.copy(startMs = safeStart, endMs = newEnd,
+                                        sourceStartMs = safeSourceStart))
                                     change.consume()
                                 }
                             }
