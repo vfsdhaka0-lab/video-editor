@@ -837,7 +837,7 @@ fun EditorWorkspaceScreen(
                             } },
                             update = { it.player = previewController.player },
                         )
-                        PreviewStickerLayer(savedOverlayItems, playheadMs)
+                        PreviewStickerLayer(savedOverlayItems, playheadMs, isPlaying)
                     } else {
                         Text("No video", color = Color.White, fontSize = 14.sp)
                     }
