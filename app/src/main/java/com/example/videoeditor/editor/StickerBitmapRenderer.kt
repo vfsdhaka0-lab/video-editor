@@ -38,6 +38,8 @@ object StickerBitmapRenderer {
                     Bitmap.createScaledBitmap(source, base, h, true).also { if (it !== source) source.recycle() }
                 }
             }
+            // Video assets are decoded by their own preview/export video pipelines.
+            StickerKind.Video -> Bitmap.createBitmap(base, base, Bitmap.Config.ARGB_8888)
         }
     }
 
