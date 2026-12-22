@@ -210,15 +210,27 @@ class MainActivity : ComponentActivity() {
                             scope.launch { container.projectRepository.save(id, "Untitled project", updated) }
                         },
                         onAddOverlay = { uri, name ->
+                            val isVideo = runCatching {
+                                contentResolver.getType(android.net.Uri.parse(uri))?.startsWith("video/") == true
+                            }.getOrDefault(false)
+                            val sourceDurationMs = if (isVideo) runCatching {
+                                android.media.MediaMetadataRetriever().use { retriever ->
+                                    retriever.setDataSource(this@MainActivity, android.net.Uri.parse(uri))
+                                    retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)
+                                        ?.toLongOrNull() ?: 0L
+                                }
+                            }.getOrDefault(0L) else 0L
+                            val overlayDurationMs = if (sourceDurationMs > 0L) {
+                                minOf(sourceDurationMs, activeProject.timelineDurationMs.coerceAtLeast(5_000L))
+                            } else 5_000L
                             val updated = activeProject.copy(
                                 stickers = activeProject.stickers + StickerItem(
                                     id = UUID.randomUUID().toString(),
-                                    kind = if (runCatching {
-                                        contentResolver.getType(android.net.Uri.parse(uri))?.startsWith("video/") == true
-                                    }.getOrDefault(false)) StickerKind.Video else StickerKind.Image,
+                                    kind = if (isVideo) StickerKind.Video else StickerKind.Image,
                                     content = uri,
                                     startMs = 0L,
-                                    endMs = activeProject.timelineDurationMs.coerceAtLeast(5_000L),
+                                    endMs = overlayDurationMs,
+                                    sourceDurationMs = sourceDurationMs,
                                 )
                             )
                             activeProject = updated
@@ -286,7 +298,11 @@ class MainActivity : ComponentActivity() {
                             if (source != null && source.endMs - source.startMs >= 2_000L) {
                                 val midpoint = source.startMs + (source.endMs - source.startMs) / 2L
                                 val first = source.copy(endMs = midpoint)
-                                val second = source.copy(id = UUID.randomUUID().toString(), startMs = midpoint)
+                                val second = source.copy(
+                                    id = UUID.randomUUID().toString(),
+                                    startMs = midpoint,
+                                    sourceStartMs = source.sourceStartMs + (midpoint - source.startMs),
+                                )
                                 val updated = activeProject.copy(
                                     stickers = activeProject.stickers.map { if (it.id == itemId) first else it } + second
                                 )
