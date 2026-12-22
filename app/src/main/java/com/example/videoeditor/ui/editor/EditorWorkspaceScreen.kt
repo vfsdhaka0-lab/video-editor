@@ -152,7 +152,9 @@ fun EditorWorkspaceScreen(
                 .collect { (scrolling, scrollPx) ->
                     if (scrolling) {
                         wasUserScrolling = true
-                        if (currentIsPlaying) previewController.pause()
+                        // Clear playWhenReady even if the player has reached ENDED;
+                        // seeking an ended player can otherwise resume playback.
+                        previewController.pause()
                         val target = (scrollPx / timelinePixelsPerSecond * 1_000f)
                             .toLong().coerceIn(0L, (duration - 1L).coerceAtLeast(0L))
                         // Update the clock immediately while throttling decoder seeks.
