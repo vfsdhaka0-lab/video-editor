@@ -1012,7 +1012,7 @@ private fun VideoOverlayPreview(
                     val timelinePosition = latestPlayhead
                     if (timelinePosition >= item.startMs && timelinePosition < item.endMs) {
                         val expectedPosition = (item.sourceStartMs + timelinePosition - item.startMs).coerceAtLeast(0L)
-                        if (abs(player.currentPosition - expectedPosition) > 300L) {
+                        if (abs(player.currentPosition - expectedPosition) > 80L) {
                             player.seekTo(expectedPosition)
                         }
                         if (!player.isPlaying) player.play()
