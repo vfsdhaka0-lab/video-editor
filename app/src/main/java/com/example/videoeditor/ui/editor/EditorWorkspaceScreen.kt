@@ -489,13 +489,13 @@ fun EditorWorkspaceScreen(
                                     "Overlay" -> {
                                         if (savedOverlayItems.isNotEmpty()) {
                                             savedOverlayItems.forEach { item ->
-                                                TimelineItemBar(
-                                                    Modifier.height(40.dp), Color(0xFF7650A8),
-                                                    item.content.substringAfterLast('/').take(24),
-                                                    item.startMs, item.endMs - item.startMs,
-                                                    timelineDurationMs, item.id,
-                                                    selectedTimelineItem == item.id
-                                                ) { selectedTimelineItem = if (selectedTimelineItem == item.id) null else item.id }
+                                                OverlayTimelineItemBar(
+                                                    item = item,
+                                                    totalDurationMs = timelineDurationMs,
+                                                    selected = selectedTimelineItem == item.id,
+                                                    onSelect = { selectedTimelineItem = item.id },
+                                                    onUpdate = onUpdateOverlay,
+                                                )
                                             }
                                             EmptyAddLane(
                                                 Modifier.height(40.dp), "+  Add overlay",
@@ -660,6 +660,7 @@ fun EditorWorkspaceScreen(
                 EditorTool("Splice", "▢", emptyList()),
                 EditorTool("Delete", "▤", emptyList()),
                 EditorTool("Animation", "◉", listOf("In", "Out", "Combo")),
+                EditorTool("Duplicate", "▢", emptyList()),
             )
             overlayExpanded -> listOf(
                 EditorTool("Add overlay", "⊞", emptyList()),
@@ -1010,7 +1011,7 @@ private fun VideoOverlayPreview(
                 while (true) {
                     val timelinePosition = latestPlayhead
                     if (timelinePosition >= item.startMs && timelinePosition < item.endMs) {
-                        val expectedPosition = (timelinePosition - item.startMs).coerceAtLeast(0L)
+                        val expectedPosition = (item.sourceStartMs + timelinePosition - item.startMs).coerceAtLeast(0L)
                         if (abs(player.currentPosition - expectedPosition) > 300L) {
                             player.seekTo(expectedPosition)
                         }
@@ -1027,7 +1028,7 @@ private fun VideoOverlayPreview(
         LaunchedEffect(player, playheadMs, isPlaying) {
             if (!isPlaying) {
                 if (playheadMs >= item.startMs && playheadMs < item.endMs) {
-                    player.seekTo((playheadMs - item.startMs).coerceAtLeast(0L))
+                    player.seekTo((item.sourceStartMs + playheadMs - item.startMs).coerceAtLeast(0L))
                 }
                 player.pause()
             }
@@ -1037,6 +1038,96 @@ private fun VideoOverlayPreview(
             factory = { viewContext -> TextureView(viewContext).also(player::setVideoTextureView) },
             update = { textureView -> player.setVideoTextureView(textureView) },
         )
+    }
+}
+
+@Composable
+private fun OverlayTimelineItemBar(
+    item: StickerItem,
+    totalDurationMs: Long,
+    selected: Boolean,
+    onSelect: () -> Unit,
+    onUpdate: (StickerItem) -> Unit,
+) {
+    val safeTotal = totalDurationMs.coerceAtLeast(5_000L)
+    val density = androidx.compose.ui.platform.LocalDensity.current.density
+    val latestItem by rememberUpdatedState(item)
+    val latestUpdate by rememberUpdatedState(onUpdate)
+    BoxWithConstraints(Modifier.fillMaxWidth().height(40.dp)) {
+        val contentWidth = maxOf(maxWidth, (safeTotal / 1_000f * 48f).dp)
+        val durationMs = (item.endMs - item.startMs).coerceAtLeast(500L)
+        val startFraction = (item.startMs.toFloat() / safeTotal).coerceIn(0f, 0.99f)
+        val durationFraction = (durationMs.toFloat() / safeTotal).coerceIn(0.01f, 1f - startFraction)
+        val barWidth = contentWidth * durationFraction
+        Box(Modifier.width(contentWidth).fillMaxHeight()) {
+            Box(
+                Modifier.offset(x = contentWidth * startFraction)
+                    .width(barWidth).fillMaxHeight()
+                    .clip(RoundedCornerShape(5.dp))
+                    .background(Color(0xFF7650A8))
+                    .then(if (selected) Modifier.border(2.dp, Color.White, RoundedCornerShape(5.dp)) else Modifier)
+                    .clickable(onClick = onSelect)
+                    .pointerInput(item.id) {
+                        detectDragGestures(onDragStart = { onSelect() }) { change, amount ->
+                            val current = latestItem
+                            val currentDuration = (current.endMs - current.startMs).coerceAtLeast(500L)
+                            val deltaMs = (amount.x / density / 48f * 1_000f).toLong()
+                            val maxStart = (safeTotal - currentDuration).coerceAtLeast(0L)
+                            val nextStart = (current.startMs + deltaMs).coerceIn(0L, maxStart)
+                            latestUpdate(current.copy(startMs = nextStart, endMs = nextStart + currentDuration))
+                            change.consume()
+                        }
+                    },
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                Text(item.content.substringAfterLast('/').take(24).ifBlank { "Overlay" },
+                    color = Color.White, fontSize = 10.sp, maxLines = 1,
+                    modifier = Modifier.padding(horizontal = 10.dp))
+                if (selected) {
+                    Box(
+                        Modifier.align(Alignment.CenterStart).width(9.dp).fillMaxHeight()
+                            .background(Color.White)
+                            .pointerInput(item.id) {
+                                detectDragGestures { change, amount ->
+                                    val current = latestItem
+                                    val duration = (current.endMs - current.startMs).coerceAtLeast(500L)
+                                    val requested = (amount.x / density / 48f * 1_000f).toLong()
+                                    val minDelta = -current.startMs
+                                    val maxDelta = if (current.sourceDurationMs > 0L)
+                                        (current.sourceDurationMs - current.sourceStartMs - duration).coerceAtLeast(0L)
+                                    else Long.MAX_VALUE
+                                    val newStart = (current.startMs + requested.coerceIn(minDelta, maxDelta))
+                                        .coerceAtMost(current.endMs - 500L)
+                                    val applied = newStart - current.startMs
+                                    latestUpdate(current.copy(
+                                        startMs = newStart,
+                                        sourceStartMs = if (current.sourceDurationMs > 0L)
+                                            (current.sourceStartMs + applied).coerceAtLeast(0L) else current.sourceStartMs,
+                                    ))
+                                    change.consume()
+                                }
+                            }
+                    )
+                    Box(
+                        Modifier.align(Alignment.CenterEnd).width(9.dp).fillMaxHeight()
+                            .background(Color.White)
+                            .pointerInput(item.id) {
+                                detectDragGestures { change, amount ->
+                                    val current = latestItem
+                                    val requested = (amount.x / density / 48f * 1_000f).toLong()
+                                    val maxDuration = if (current.sourceDurationMs > 0L)
+                                        (current.sourceDurationMs - current.sourceStartMs).coerceAtLeast(500L)
+                                    else Long.MAX_VALUE
+                                    val newEnd = (current.endMs + requested)
+                                        .coerceIn(current.startMs + 500L, current.startMs + maxDuration)
+                                    latestUpdate(current.copy(endMs = newEnd))
+                                    change.consume()
+                                }
+                            }
+                    )
+                }
+            }
+        }
     }
 }
 
