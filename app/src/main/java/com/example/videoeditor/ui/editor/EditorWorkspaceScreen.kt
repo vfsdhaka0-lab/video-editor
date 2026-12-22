@@ -494,7 +494,10 @@ fun EditorWorkspaceScreen(
                                                         item = item,
                                                         totalDurationMs = timelineDurationMs,
                                                         selected = selectedTimelineItem == item.id,
-                                                        onSelect = { selectedTimelineItem = item.id },
+                                                        onSelect = {
+                                                            selectedTimelineItem =
+                                                                if (selectedTimelineItem == item.id) null else item.id
+                                                        },
                                                         onUpdate = onUpdateOverlay,
                                                     )
                                                 }
