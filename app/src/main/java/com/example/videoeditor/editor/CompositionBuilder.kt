@@ -21,6 +21,7 @@ import androidx.media3.effect.OverlayEffect
 import androidx.media3.effect.Presentation
 import androidx.media3.effect.ScaleAndRotateTransformation
 import androidx.media3.effect.SpeedChangeEffect
+import androidx.media3.effect.StaticOverlaySettings
 import androidx.media3.effect.TextureOverlay
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
@@ -136,11 +137,11 @@ object CompositionBuilder {
 
         override fun getOverlaySettings(inputId: Int, presentationTimeUs: Long): OverlaySettings {
             val item = overlays.getOrNull(inputId - 1)
-                ?: return OverlaySettings.Builder().build()
+                ?: return StaticOverlaySettings.Builder().build()
             val timeMs = presentationTimeUs / 1_000L
             val visible = timeMs >= item.startMs && timeMs < item.endMs
             val scale = (0.25f * item.scale.coerceAtLeast(0.05f)).coerceAtMost(1f)
-            return OverlaySettings.Builder()
+            return StaticOverlaySettings.Builder()
                 .setScale(scale, scale)
                 .setOverlayFrameAnchor(0f, 0f)
                 .setBackgroundFrameAnchor(
@@ -283,7 +284,7 @@ private class TransitionFadeOverlay(
 
     override fun getOverlaySettings(presentationTimeUs: Long): OverlaySettings {
         val alpha = 1f - Transitions.stateAt(clips, presentationTimeUs / 1000).alpha
-        return OverlaySettings.Builder().setAlphaScale(alpha.coerceIn(0f, 1f)).build()
+        return StaticOverlaySettings.Builder().setAlphaScale(alpha.coerceIn(0f, 1f)).build()
     }
 }
 
@@ -315,7 +316,7 @@ private class TimedTextOverlay(
         val s = a.scale
         // Scaling a full-frame overlay moves its text towards the centre; shift it back so the
         // text grows and shrinks around its own centre. Slide moves it down (y is up here).
-        return OverlaySettings.Builder()
+        return StaticOverlaySettings.Builder()
             .setBackgroundFrameAnchor((1f - s) * centerX, (1f - s) * centerY - a.offsetY * 2f)
             .setScale(s, s)
             .setAlphaScale(if (visible) a.alpha else 0f)
@@ -337,6 +338,6 @@ private class TimedStickerOverlay(
     override fun getOverlaySettings(presentationTimeUs: Long): OverlaySettings {
         val t = presentationTimeUs / 1000
         val visible = t >= item.startMs && t < item.endMs
-        return OverlaySettings.Builder().setAlphaScale(if (visible) item.opacity else 0f).build()
+        return StaticOverlaySettings.Builder().setAlphaScale(if (visible) item.opacity else 0f).build()
     }
 }
