@@ -55,6 +55,11 @@ import com.example.videoeditor.domain.model.Clip
 import android.content.Intent
 import android.net.Uri
 import android.media.MediaMetadataRetriever
+import android.view.TextureView
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
+import kotlin.math.abs
 
 private val EditorBlack = Color(0xFF08080A)
 private val EditorPanel = Color(0xFF19191D)
@@ -275,7 +280,7 @@ fun EditorWorkspaceScreen(
                     } else if (hasVideoClips) {
                         Text("Loading video…", color = Color(0xFF777780), fontSize = 13.sp)
                     }
-                    PreviewStickerLayer(savedOverlayItems, playheadMs)
+                    PreviewStickerLayer(savedOverlayItems, playheadMs, isPlaying)
                 }
             }
             // The play control is anchored to the exact horizontal center, independent of side controls.
@@ -886,6 +891,7 @@ fun EditorWorkspaceScreen(
 private fun PreviewStickerLayer(
     items: List<StickerItem>,
     playheadMs: Long,
+    isPlaying: Boolean,
 ) {
     val visibleItems = items.filter { playheadMs >= it.startMs && playheadMs < it.endMs }
     if (visibleItems.isEmpty()) return
@@ -920,12 +926,76 @@ private fun PreviewStickerLayer(
                         fontSize = (stickerSize.value * 0.8f).sp,
                         maxLines = 1,
                     )
+                    StickerKind.Video -> VideoOverlayPreview(
+                        item = item,
+                        playheadMs = playheadMs,
+                        isPlaying = isPlaying,
+                        modifier = Modifier.fillMaxSize(),
+                    )
                 }
             }
         }
     }
 }
 
+
+/**
+ * A separate decoder for each video overlay. It follows the timeline clock while scrubbing and
+ * corrects small playback drift without seeking on every Compose frame.
+ */
+@Composable
+private fun VideoOverlayPreview(
+    item: StickerItem,
+    playheadMs: Long,
+    isPlaying: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val player = remember(item.id) { ExoPlayer.Builder(context).build() }
+    val latestPlayhead by rememberUpdatedState(playheadMs)
+
+    DisposableEffect(player) {
+        onDispose { player.release() }
+    }
+    LaunchedEffect(player, item.content, item.volume) {
+        player.repeatMode = Player.REPEAT_MODE_OFF
+        player.volume = item.volume.coerceIn(0f, 1f)
+        player.setMediaItem(MediaItem.fromUri(item.content))
+        player.prepare()
+    }
+    LaunchedEffect(player, isPlaying, item.startMs, item.endMs) {
+        if (isPlaying) {
+            while (true) {
+                val timelinePosition = latestPlayhead
+                if (timelinePosition >= item.startMs && timelinePosition < item.endMs) {
+                    val expectedPosition = (timelinePosition - item.startMs).coerceAtLeast(0L)
+                    if (abs(player.currentPosition - expectedPosition) > 300L) {
+                        player.seekTo(expectedPosition)
+                    }
+                    if (!player.isPlaying) player.play()
+                } else {
+                    player.pause()
+                }
+                delay(80L)
+            }
+        } else {
+            player.pause()
+        }
+    }
+    LaunchedEffect(player, playheadMs, isPlaying) {
+        if (!isPlaying) {
+            if (playheadMs >= item.startMs && playheadMs < item.endMs) {
+                player.seekTo((playheadMs - item.startMs).coerceAtLeast(0L))
+            }
+            player.pause()
+        }
+    }
+    AndroidView(
+        modifier = modifier,
+        factory = { viewContext -> TextureView(viewContext).also(player::setVideoTextureView) },
+        update = { textureView -> player.setVideoTextureView(textureView) },
+    )
+}
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
