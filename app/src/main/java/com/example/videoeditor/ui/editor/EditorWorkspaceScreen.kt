@@ -655,6 +655,7 @@ fun EditorWorkspaceScreen(
                 EditorTool("Add overlay", "⊞", emptyList()),
                 EditorTool("Split", "Ⅱ", emptyList()),
                 EditorTool("Volume", "◖", emptyList()),
+                EditorTool("Transform", "⤢", emptyList()),
                 EditorTool("Splice", "▢", emptyList()),
                 EditorTool("Delete", "▤", emptyList()),
                 EditorTool("Animation", "◉", listOf("In", "Out", "Combo")),
@@ -742,7 +743,7 @@ fun EditorWorkspaceScreen(
                                     "Delete" -> selectedOverlayItem?.let { onDeleteOverlay(it.id); selectedTimelineItem = null; overlayControl = null }
                                     "Duplicate" -> selectedOverlayItem?.let { onDuplicateOverlay(it.id) }
                                     "Split" -> selectedOverlayItem?.let { onSplitOverlay(it.id) }
-                                    "Volume", "Splice", "Animation" -> { overlayControl = tool.label; selectedTool = -1 }
+                                    "Volume", "Transform", "Splice", "Animation" -> { overlayControl = tool.label; selectedTool = -1 }
                                     else -> if (tool.actions.isNotEmpty()) selectedTool = index
                                 }
                             } else if (textExpanded) {
@@ -1231,6 +1232,18 @@ private fun OverlayControlPanel(
                     Text("${(item.spliceIntensity * 100).toInt()}%", color = EditorMuted, fontSize = 12.sp)
                 }
                 Slider(value = item.spliceIntensity.coerceIn(0f, 1f), onValueChange = { onUpdate(item.copy(spliceIntensity = it)) })
+            }
+            "Transform" -> {
+                Text("Horizontal position", color = EditorMuted, fontSize = 11.sp)
+                Slider(value = item.x.coerceIn(0f, 1f), onValueChange = { onUpdate(item.copy(x = it)) })
+                Text("Vertical position", color = EditorMuted, fontSize = 11.sp)
+                Slider(value = item.y.coerceIn(0f, 1f), onValueChange = { onUpdate(item.copy(y = it)) })
+                Text("Scale  ${(item.scale * 100).toInt()}%", color = EditorMuted, fontSize = 11.sp)
+                Slider(value = item.scale.coerceIn(0.1f, 4f), onValueChange = { onUpdate(item.copy(scale = it)) }, valueRange = 0.1f..4f)
+                Text("Rotation  ${item.rotation.toInt()}°", color = EditorMuted, fontSize = 11.sp)
+                Slider(value = item.rotation.coerceIn(-180f, 180f), onValueChange = { onUpdate(item.copy(rotation = it)) }, valueRange = -180f..180f)
+                Text("Opacity  ${(item.opacity * 100).toInt()}%", color = EditorMuted, fontSize = 11.sp)
+                Slider(value = item.opacity.coerceIn(0f, 1f), onValueChange = { onUpdate(item.copy(opacity = it)) })
             }
             "Animation" -> {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
