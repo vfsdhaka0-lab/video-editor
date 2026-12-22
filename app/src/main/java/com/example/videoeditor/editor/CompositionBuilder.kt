@@ -148,7 +148,7 @@ object CompositionBuilder {
                     item.x.coerceIn(0f, 1f) * 2f - 1f,
                     1f - item.y.coerceIn(0f, 1f) * 2f,
                 )
-                .setRotationDegrees(item.rotation)
+                .setRotationDegrees(-item.rotation)
                 .setAlphaScale(if (visible) item.opacity.coerceIn(0f, 1f) else 0f)
                 .build()
         }
