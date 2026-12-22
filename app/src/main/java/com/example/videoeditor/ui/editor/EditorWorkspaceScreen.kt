@@ -902,37 +902,47 @@ private fun PreviewStickerLayer(
         val frameHeight = maxHeight
         visibleItems.forEach { item ->
             val stickerSize = frameWidth * (0.25f * item.scale.coerceAtLeast(0.05f))
-            Box(
-                Modifier
-                    .offset(
-                        x = frameWidth * item.x.coerceIn(0f, 1f) - stickerSize / 2f,
-                        y = frameHeight * item.y.coerceIn(0f, 1f) - stickerSize / 2f,
-                    )
-                    .size(stickerSize)
-                    .graphicsLayer {
+            if (item.kind == StickerKind.Video) {
+                // Video overlays use their source aspect ratio instead of the square sticker box.
+                VideoOverlayPreview(
+                    item = item,
+                    playheadMs = playheadMs,
+                    isPlaying = isPlaying,
+                    frameWidth = frameWidth,
+                    frameHeight = frameHeight,
+                    modifier = Modifier.graphicsLayer {
                         rotationZ = item.rotation
                         alpha = item.opacity.coerceIn(0f, 1f)
                     },
-                contentAlignment = Alignment.Center,
-            ) {
-                when (item.kind) {
-                    StickerKind.Image -> AsyncImage(
-                        model = item.content,
-                        contentDescription = "Overlay image",
-                        modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Fit,
-                    )
-                    StickerKind.Emoji -> Text(
-                        text = item.content,
-                        fontSize = (stickerSize.value * 0.8f).sp,
-                        maxLines = 1,
-                    )
-                    StickerKind.Video -> VideoOverlayPreview(
-                        item = item,
-                        playheadMs = playheadMs,
-                        isPlaying = isPlaying,
-                        modifier = Modifier.fillMaxSize(),
-                    )
+                )
+            } else {
+                Box(
+                    Modifier
+                        .offset(
+                            x = frameWidth * item.x.coerceIn(0f, 1f) - stickerSize / 2f,
+                            y = frameHeight * item.y.coerceIn(0f, 1f) - stickerSize / 2f,
+                        )
+                        .size(stickerSize)
+                        .graphicsLayer {
+                            rotationZ = item.rotation
+                            alpha = item.opacity.coerceIn(0f, 1f)
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    when (item.kind) {
+                        StickerKind.Image -> AsyncImage(
+                            model = item.content,
+                            contentDescription = "Overlay image",
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Fit,
+                        )
+                        StickerKind.Emoji -> Text(
+                            text = item.content,
+                            fontSize = (stickerSize.value * 0.8f).sp,
+                            maxLines = 1,
+                        )
+                        StickerKind.Video -> Unit
+                    }
                 }
             }
         }
@@ -949,53 +959,84 @@ private fun VideoOverlayPreview(
     item: StickerItem,
     playheadMs: Long,
     isPlaying: Boolean,
+    frameWidth: androidx.compose.ui.unit.Dp,
+    frameHeight: androidx.compose.ui.unit.Dp,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val player = remember(item.id) { ExoPlayer.Builder(context).build() }
     val latestPlayhead by rememberUpdatedState(playheadMs)
+    var sourceAspectRatio by remember(item.content) { mutableFloatStateOf(16f / 9f) }
 
-    DisposableEffect(player) {
-        onDispose { player.release() }
-    }
-    LaunchedEffect(player, item.content, item.volume) {
-        player.repeatMode = Player.REPEAT_MODE_OFF
-        player.volume = item.volume.coerceIn(0f, 1f)
-        player.setMediaItem(MediaItem.fromUri(item.content))
-        player.prepare()
-    }
-    LaunchedEffect(player, isPlaying, item.startMs, item.endMs) {
-        if (isPlaying) {
-            while (true) {
-                val timelinePosition = latestPlayhead
-                if (timelinePosition >= item.startMs && timelinePosition < item.endMs) {
-                    val expectedPosition = (timelinePosition - item.startMs).coerceAtLeast(0L)
-                    if (abs(player.currentPosition - expectedPosition) > 300L) {
-                        player.seekTo(expectedPosition)
-                    }
-                    if (!player.isPlaying) player.play()
-                } else {
-                    player.pause()
+    LaunchedEffect(item.content) {
+        val ratio = withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching {
+                MediaMetadataRetriever().use { retriever ->
+                    retriever.setDataSource(context, Uri.parse(item.content))
+                    val width = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toFloatOrNull() ?: 0f
+                    val height = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toFloatOrNull() ?: 0f
+                    val rotation = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
+                    if (width <= 0f || height <= 0f) 16f / 9f
+                    else if (rotation % 180 != 0) height / width else width / height
                 }
-                delay(80L)
-            }
-        } else {
-            player.pause()
+            }.getOrDefault(16f / 9f)
         }
+        if (ratio.isFinite() && ratio > 0f) sourceAspectRatio = ratio
     }
-    LaunchedEffect(player, playheadMs, isPlaying) {
-        if (!isPlaying) {
-            if (playheadMs >= item.startMs && playheadMs < item.endMs) {
-                player.seekTo((playheadMs - item.startMs).coerceAtLeast(0L))
-            }
-            player.pause()
+
+    val overlayWidth = frameWidth * (0.25f * item.scale.coerceAtLeast(0.05f))
+    val overlayHeight = overlayWidth / sourceAspectRatio
+    Box(
+        modifier
+            .offset(
+                x = frameWidth * item.x.coerceIn(0f, 1f) - overlayWidth / 2f,
+                y = frameHeight * item.y.coerceIn(0f, 1f) - overlayHeight / 2f,
+            )
+            .width(overlayWidth)
+            .aspectRatio(sourceAspectRatio),
+    ) {
+        DisposableEffect(player) {
+            onDispose { player.release() }
         }
+        LaunchedEffect(player, item.content, item.volume) {
+            player.repeatMode = Player.REPEAT_MODE_OFF
+            player.volume = item.volume.coerceIn(0f, 1f)
+            player.setMediaItem(MediaItem.fromUri(item.content))
+            player.prepare()
+        }
+        LaunchedEffect(player, isPlaying, item.startMs, item.endMs) {
+            if (isPlaying) {
+                while (true) {
+                    val timelinePosition = latestPlayhead
+                    if (timelinePosition >= item.startMs && timelinePosition < item.endMs) {
+                        val expectedPosition = (timelinePosition - item.startMs).coerceAtLeast(0L)
+                        if (abs(player.currentPosition - expectedPosition) > 300L) {
+                            player.seekTo(expectedPosition)
+                        }
+                        if (!player.isPlaying) player.play()
+                    } else {
+                        player.pause()
+                    }
+                    delay(80L)
+                }
+            } else {
+                player.pause()
+            }
+        }
+        LaunchedEffect(player, playheadMs, isPlaying) {
+            if (!isPlaying) {
+                if (playheadMs >= item.startMs && playheadMs < item.endMs) {
+                    player.seekTo((playheadMs - item.startMs).coerceAtLeast(0L))
+                }
+                player.pause()
+            }
+        }
+        AndroidView(
+            modifier = Modifier.fillMaxSize(),
+            factory = { viewContext -> TextureView(viewContext).also(player::setVideoTextureView) },
+            update = { textureView -> player.setVideoTextureView(textureView) },
+        )
     }
-    AndroidView(
-        modifier = modifier,
-        factory = { viewContext -> TextureView(viewContext).also(player::setVideoTextureView) },
-        update = { textureView -> player.setVideoTextureView(textureView) },
-    )
 }
 
 @OptIn(ExperimentalFoundationApi::class)
