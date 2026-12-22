@@ -5,7 +5,11 @@ package com.example.videoeditor.editor
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Matrix
+import android.util.Size
+import androidx.media3.common.C
 import androidx.media3.common.Effect
+import androidx.media3.common.OverlaySettings
+import androidx.media3.common.VideoCompositorSettings
 import androidx.media3.common.MediaItem
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.audio.SonicAudioProcessor
@@ -14,7 +18,6 @@ import androidx.media3.effect.BitmapOverlay
 import androidx.media3.effect.Crop
 import androidx.media3.effect.MatrixTransformation
 import androidx.media3.effect.OverlayEffect
-import androidx.media3.effect.OverlaySettings
 import androidx.media3.effect.Presentation
 import androidx.media3.effect.ScaleAndRotateTransformation
 import androidx.media3.effect.SpeedChangeEffect
@@ -51,11 +54,19 @@ object CompositionBuilder {
 
         val items = project.clips.map { clip -> editedItem(clip, outW, outH) }
         val sequences = mutableListOf(EditedMediaItemSequence.Builder(*items.toTypedArray()).build())
+        val videoOverlays = project.stickers.filter {
+            it.kind == com.example.videoeditor.domain.model.StickerKind.Video &&
+                it.startMs < project.totalDurationMs && it.endMs > it.startMs && it.content.isNotBlank()
+        }
+        videoOverlays.forEach { overlay ->
+            sequences += videoOverlaySequence(overlay, project.totalDurationMs)
+        }
         project.music?.let { sequences += musicSequence(project, it) }
 
-        // Some clips have no audio track (or are muted). Forcing an audio track makes Transformer fill
-        // those parts with silence instead of failing with "preceding MediaItem does not contain any track".
-        val builder = Composition.Builder(sequences).experimentalSetForceAudioTrack(true)
+        // Video sequences are decoded in parallel and composited above the main video sequence.
+        val builder = Composition.Builder(sequences)
+            .experimentalSetForceAudioTrack(true)
+            .setVideoCompositorSettings(VideoOverlayCompositorSettings(videoOverlays, outW, outH))
 
         val videoEffects = mutableListOf<Effect>()
 
@@ -66,7 +77,9 @@ object CompositionBuilder {
         }
 
         val overlays = mutableListOf<TextureOverlay>()
-        project.stickers.forEach { overlays += TimedStickerOverlay(it, outW, outH) }
+        project.stickers.filter {
+            it.kind != com.example.videoeditor.domain.model.StickerKind.Video
+        }.forEach { overlays += TimedStickerOverlay(it, outW, outH) }
         project.texts.filter { it.text.isNotBlank() }.forEach { overlays += TimedTextOverlay(it, outW, outH) }
         if (overlays.isNotEmpty()) videoEffects += OverlayEffect(ImmutableList.copyOf(overlays))
 
@@ -74,6 +87,70 @@ object CompositionBuilder {
             builder.setEffects(Effects(emptyList<AudioProcessor>(), videoEffects))
         }
         return builder.build()
+    }
+
+    /**
+     * A video overlay is a parallel video sequence. Leading/trailing gaps align it to the
+     * absolute timeline; the compositor makes gap frames transparent.
+     */
+    private fun videoOverlaySequence(
+        item: StickerItem,
+        totalDurationMs: Long,
+    ): EditedMediaItemSequence {
+        val startMs = item.startMs.coerceAtLeast(0L)
+        val endMs = item.endMs.coerceAtMost(totalDurationMs)
+        val durationMs = (endMs - startMs).coerceAtLeast(1L)
+        val mediaItem = MediaItem.Builder()
+            .setUri(item.content)
+            .setClippingConfiguration(
+                MediaItem.ClippingConfiguration.Builder()
+                    .setStartPositionMs(0L)
+                    .setEndPositionMs(durationMs)
+                    .build()
+            )
+            .build()
+        val processors = if (item.volume != 1f) {
+            listOf(GainAudioProcessor(item.volume.coerceIn(0f, 1f), 0L, 0L, durationMs))
+        } else emptyList()
+        val edited = EditedMediaItem.Builder(mediaItem)
+            .setEffects(Effects(processors, emptyList<Effect>()))
+            .build()
+        return EditedMediaItemSequence.Builder(setOf(C.TRACK_TYPE_AUDIO, C.TRACK_TYPE_VIDEO))
+            .experimentalSetForceAudioTrack(true)
+            .addGap(startMs * 1_000L)
+            .addItem(edited)
+            .apply {
+                val trailingMs = (totalDurationMs - endMs).coerceAtLeast(0L)
+                if (trailingMs > 0L) addGap(trailingMs * 1_000L)
+            }
+            .build()
+    }
+
+    private class VideoOverlayCompositorSettings(
+        private val overlays: List<StickerItem>,
+        private val outputWidth: Int,
+        private val outputHeight: Int,
+    ) : VideoCompositorSettings {
+        override fun getOutputSize(inputSizes: List<Size>): Size =
+            Size(outputWidth, outputHeight)
+
+        override fun getOverlaySettings(inputId: Int, presentationTimeUs: Long): OverlaySettings {
+            val item = overlays.getOrNull(inputId - 1)
+                ?: return OverlaySettings.Builder().build()
+            val timeMs = presentationTimeUs / 1_000L
+            val visible = timeMs >= item.startMs && timeMs < item.endMs
+            val scale = (0.25f * item.scale.coerceAtLeast(0.05f)).coerceAtMost(1f)
+            return OverlaySettings.Builder()
+                .setScale(scale, scale)
+                .setOverlayFrameAnchor(0f, 0f)
+                .setBackgroundFrameAnchor(
+                    item.x.coerceIn(0f, 1f) * 2f - 1f,
+                    1f - item.y.coerceIn(0f, 1f) * 2f,
+                )
+                .setRotationDegrees(item.rotation)
+                .setAlphaScale(if (visible) item.opacity.coerceIn(0f, 1f) else 0f)
+                .build()
+        }
     }
 
     /** Short side = chosen resolution; the other side follows the chosen aspect ratio. */
