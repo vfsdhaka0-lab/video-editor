@@ -116,8 +116,7 @@ object CompositionBuilder {
         val edited = EditedMediaItem.Builder(mediaItem)
             .setEffects(Effects(processors, emptyList<Effect>()))
             .build()
-        return EditedMediaItemSequence.Builder(emptyList<EditedMediaItem>())
-            .experimentalSetForceAudioTrack(true)
+        return EditedMediaItemSequence.Builder(setOf(C.TRACK_TYPE_AUDIO, C.TRACK_TYPE_VIDEO))
             .addGap(startMs * 1_000L)
             .addItem(edited)
             .apply {
