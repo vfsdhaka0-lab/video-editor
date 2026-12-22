@@ -104,7 +104,7 @@ fun EditorWorkspaceScreen(
     onSplitText: (String) -> Unit = {},
     onDeleteOverlay: (String) -> Unit = {},
     onDuplicateOverlay: (String) -> Unit = {},
-    onSplitOverlay: (String) -> Unit = {},
+    onSplitOverlay: (String, Long) -> Unit = { _, _ -> },
     onUpdateOverlay: (StickerItem) -> Unit = {},
 ) {
     var selectedTool by remember { mutableStateOf(-1) }
@@ -488,14 +488,16 @@ fun EditorWorkspaceScreen(
                                     }
                                     "Overlay" -> {
                                         if (savedOverlayItems.isNotEmpty()) {
-                                            savedOverlayItems.forEach { item ->
-                                                OverlayTimelineItemBar(
-                                                    item = item,
-                                                    totalDurationMs = timelineDurationMs,
-                                                    selected = selectedTimelineItem == item.id,
-                                                    onSelect = { selectedTimelineItem = item.id },
-                                                    onUpdate = onUpdateOverlay,
-                                                )
+                                            Box(Modifier.fillMaxWidth().height(40.dp)) {
+                                                savedOverlayItems.forEach { item ->
+                                                    OverlayTimelineItemBar(
+                                                        item = item,
+                                                        totalDurationMs = timelineDurationMs,
+                                                        selected = selectedTimelineItem == item.id,
+                                                        onSelect = { selectedTimelineItem = item.id },
+                                                        onUpdate = onUpdateOverlay,
+                                                    )
+                                                }
                                             }
                                             EmptyAddLane(
                                                 Modifier.height(40.dp), "+  Add overlay",
@@ -744,7 +746,7 @@ fun EditorWorkspaceScreen(
                                     "Add overlay" -> overlayPicker.launch(arrayOf("image/*", "video/*"))
                                     "Delete" -> selectedOverlayItem?.let { onDeleteOverlay(it.id); selectedTimelineItem = null; overlayControl = null }
                                     "Duplicate" -> selectedOverlayItem?.let { onDuplicateOverlay(it.id) }
-                                    "Split" -> selectedOverlayItem?.let { onSplitOverlay(it.id) }
+                                    "Split" -> selectedOverlayItem?.let { onSplitOverlay(it.id, playheadMs) }
                                     "Volume", "Transform", "Splice", "Animation" -> { overlayControl = tool.label; selectedTool = -1 }
                                     else -> if (tool.actions.isNotEmpty()) selectedTool = index
                                 }
