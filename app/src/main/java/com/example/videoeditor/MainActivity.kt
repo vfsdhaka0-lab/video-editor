@@ -213,7 +213,9 @@ class MainActivity : ComponentActivity() {
                             val updated = activeProject.copy(
                                 stickers = activeProject.stickers + StickerItem(
                                     id = UUID.randomUUID().toString(),
-                                    kind = StickerKind.Image,
+                                    kind = if (runCatching {
+                                        contentResolver.getType(android.net.Uri.parse(uri))?.startsWith("video/") == true
+                                    }.getOrDefault(false)) StickerKind.Video else StickerKind.Image,
                                     content = uri,
                                     startMs = 0L,
                                     endMs = activeProject.timelineDurationMs.coerceAtLeast(5_000L),
