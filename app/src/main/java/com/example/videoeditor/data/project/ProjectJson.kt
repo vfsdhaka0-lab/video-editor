@@ -26,7 +26,7 @@ internal object ProjectJson {
     fun encode(saved: SavedProject): String {
         val p = saved.project
         return JSONObject().apply {
-            put("version", 4)
+            put("version", 5)
             put("id", saved.id)
             put("name", saved.name)
             put("updatedAt", saved.updatedAt)
@@ -103,6 +103,8 @@ internal object ProjectJson {
                             .put("scale", s.scale.toDouble())
                             .put("rotation", s.rotation.toDouble())
                             .put("opacity", s.opacity.toDouble())
+                            .put("sourceStartMs", s.sourceStartMs)
+                            .put("sourceDurationMs", s.sourceDurationMs)
                     )
                 }
             })
@@ -181,6 +183,8 @@ internal object ProjectJson {
                     scale = s.optDouble("scale", 1.0).toFloat(),
                     rotation = s.optDouble("rotation", 0.0).toFloat(),
                     opacity = s.optDouble("opacity", 1.0).toFloat(),
+                    sourceStartMs = s.optLong("sourceStartMs", 0L),
+                    sourceDurationMs = s.optLong("sourceDurationMs", 0L),
                 )
             },
             music = music?.let {
